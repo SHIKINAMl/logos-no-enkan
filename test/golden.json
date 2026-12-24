@@ -1,0 +1,271 @@
+[
+ {
+  "enemy": "竜",
+  "spell": [
+   "剣",
+   "支出",
+   "炎",
+   "法令"
+  ],
+  "edges": [
+   {
+    "kind": "repulsion",
+    "swing": 98.355,
+    "power": 669
+   },
+   {
+    "kind": "repulsion",
+    "swing": 97.942,
+    "power": 705
+   },
+   {
+    "kind": "repulsion",
+    "swing": 97.564,
+    "power": 917
+   }
+  ],
+  "affinity": 2.9994,
+  "damage": 6872,
+  "chant": "刀を喰らう計上を滅ぼす業火を焼き尽くす条文",
+  "title": "刀を喰らう計上"
+ },
+ {
+  "enemy": "竜",
+  "spell": [
+   "法令",
+   "支出",
+   "炎",
+   "剣"
+  ],
+  "edges": [
+   {
+    "kind": "resonance",
+    "swing": 83.611,
+    "power": 870
+   },
+   {
+    "kind": "repulsion",
+    "swing": 97.942,
+    "power": 705
+   },
+   {
+    "kind": "resonance",
+    "swing": 97.857,
+    "power": 568
+   }
+  ],
+  "affinity": 0.3116,
+  "damage": 668,
+  "chant": "順守に宿る計上を滅ぼす業火に満ちる刀",
+  "title": "計上を喰らう業火"
+ },
+ {
+  "enemy": "残業",
+  "spell": [
+   "祈り",
+   "鎮魂",
+   "残業",
+   "宝"
+  ],
+  "edges": [
+   {
+    "kind": "resonance",
+    "swing": 98.486,
+    "power": 768
+   },
+   {
+    "kind": "repulsion",
+    "swing": 98.494,
+    "power": 1192
+   },
+   {
+    "kind": "repulsion",
+    "swing": 93.932,
+    "power": 892
+   }
+  ],
+  "affinity": 2.8786,
+  "damage": 8210,
+  "chant": "冥福に溶ける慰霊を滅ぼす職場を断つ秘蔵",
+  "title": "慰霊を喰らう職場"
+ },
+ {
+  "enemy": "氷",
+  "spell": [
+   "沈黙",
+   "深海",
+   "竜",
+   "雪"
+  ],
+  "edges": [
+   {
+    "kind": "resonance",
+    "swing": 77.781,
+    "power": 506
+   },
+   {
+    "kind": "resonance",
+    "swing": 63.699,
+    "power": 376
+   },
+   {
+    "kind": "unrelated",
+    "swing": 59.923,
+    "power": 288
+   }
+  ],
+  "affinity": 0.3138,
+  "damage": 367,
+  "chant": "静寂の鮫に寄り添う龍と銀世界",
+  "title": "静寂の鮫"
+ },
+ {
+  "enemy": "借金",
+  "spell": [
+   "転職",
+   "竜",
+   "味噌汁",
+   "夜"
+  ],
+  "edges": [
+   {
+    "kind": "unrelated",
+    "swing": 20.793,
+    "power": 233
+   },
+   {
+    "kind": "repulsion",
+    "swing": 73.499,
+    "power": 514
+   },
+   {
+    "kind": "unrelated",
+    "swing": 57.096,
+    "power": 365
+   }
+  ],
+  "affinity": 1.5338,
+  "damage": 1706,
+  "chant": "求人と龍を拒む煮物と昼",
+  "title": "龍に背く煮物"
+ },
+ {
+  "enemy": "嵐",
+  "spell": [
+   "海",
+   "島",
+   "砂浜",
+   "会議"
+  ],
+  "edges": [
+   {
+    "kind": "resonance",
+    "swing": 98.549,
+    "power": 365
+   },
+   {
+    "kind": "resonance",
+    "swing": 98.101,
+    "power": 608
+   },
+   {
+    "kind": "unrelated",
+    "swing": 12.683,
+    "power": 147
+   }
+  ],
+  "affinity": 0.8413,
+  "damage": 942,
+  "chant": "湾に溶ける珊瑚礁と一つになる遠浅と転職",
+  "title": "湾に溶ける珊瑚礁"
+ },
+ {
+  "enemy": "死",
+  "spell": [
+   "鏡",
+   "骨",
+   "月",
+   "祈り"
+  ],
+  "edges": [
+   {
+    "kind": "unrelated",
+    "swing": 59.33,
+    "power": 433
+   },
+   {
+    "kind": "unrelated",
+    "swing": 27.517,
+    "power": 129
+   },
+   {
+    "kind": "resonance",
+    "swing": 63.476,
+    "power": 260
+   }
+  ],
+  "affinity": 0.3658,
+  "damage": 301,
+  "chant": "姿見と頭蓋、そして日を抱く礼拝",
+  "title": "日の礼拝"
+ },
+ {
+  "enemy": "孤独",
+  "spell": [
+   "森",
+   "歌"
+  ],
+  "edges": [
+   {
+    "kind": "resonance",
+    "swing": 80.928,
+    "power": 251
+   }
+  ],
+  "affinity": 0.3497,
+  "damage": 88,
+  "chant": "林に宿る曲",
+  "title": "林に宿る曲"
+ },
+ {
+  "enemy": "影",
+  "spell": [
+   "灯台"
+  ],
+  "edges": [],
+  "affinity": 0.5024,
+  "damage": 20,
+  "chant": "岬",
+  "title": "岬"
+ },
+ {
+  "enemy": "蛇",
+  "spell": [
+   "大雪",
+   "雪",
+   "台風",
+   "味噌汁"
+  ],
+  "edges": [
+   {
+    "kind": "resonance",
+    "swing": 99.051,
+    "power": 753
+   },
+   {
+    "kind": "resonance",
+    "swing": 95.827,
+    "power": 632
+   },
+   {
+    "kind": "unrelated",
+    "swing": 16.674,
+    "power": 147
+   }
+  ],
+  "affinity": 2.3315,
+  "damage": 3572,
+  "chant": "寒波に溶ける雨と一つになる荒天と煮物",
+  "title": "寒波に溶ける雨"
+ }
+]

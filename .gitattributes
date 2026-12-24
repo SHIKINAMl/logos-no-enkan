@@ -1,0 +1,4 @@
+* text=auto eol=lf
+# 大きなデータは差分を表示しない
+prototype/vocab.json -diff
+lab/vocab.json -diff

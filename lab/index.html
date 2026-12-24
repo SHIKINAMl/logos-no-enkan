@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>言葉の魔法陣 実験室</title>
+<meta name="claude:search" content="日本語の単語ベクトル（word2vec方式）で言葉を足し合わせ、呪文の威力、結果の言葉、魔法陣を生成する実験ページ。8枚の手札から最大4語を選び、外形や角の数をそろえて高い威力を狙える。言葉から別の意味を抜いて、新しい素材を仕込むこともできる。最大4語を並べると、順番ごとに外形、骨格、紋、装飾を受け持ち、1つの陣になる。似た言葉の陣を並べて見比べることもできる。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#35122f;--field:#4a1c42;--ink:#ffeaf5;--soft:#dcb3cd;--line:#7d4a72;--hot:#86e6d6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Yuji Syuku","Hiragino Mincho ProN",serif;font-weight:400;line-height:1.15;margin:0}
+h1{font-size:32px}h2{font-size:28px}p{margin:0}.soft{color:var(--soft);font-size:14px}
+main>section{max-width:1160px;margin:auto;padding:24px 16px}
+button,input{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:4px;min-height:44px;padding:0 12px}
+button{cursor:pointer}button:hover{border-color:var(--ink)}:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+svg{display:block;width:100%;height:auto}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>
+#lab{display:grid;gap:20px 40px;grid-template-columns:minmax(0,1fr)}
+#slots{display:grid;gap:10px;margin:16px 0}
+.slot{display:grid;gap:2px}.slot label{font-size:14px;color:var(--soft)}.slot input{width:100%}.slot small{font-size:13px;color:var(--hot);min-height:20px}
+#hand{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}#hand button{text-align:left;padding:6px 10px;line-height:1.35}#hand button[aria-pressed=true]{background:var(--hot);color:#132b28}#hand b{display:block;font:400 19px/1.3 "Yuji Syuku",serif}#hand span{font-size:13px}
+#power{font:400 76px/1 "Yuji Syuku",serif;color:var(--hot)}#calc{margin:4px 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px}#err{color:#ffc9a3;min-height:26px;font-size:14px}
+#circle{max-width:600px;margin:auto}
+#res{text-align:center;margin-top:8px}.big{font-size:36px;overflow-wrap:anywhere}
+@media(min-width:800px){#lab{grid-template-columns:minmax(300px,4fr) 6fr;align-items:start}}
+</style>
+<section id="lab"><div>
+<h1>言葉の魔法陣 実験室</h1>
+<p class="soft">言葉を2〜4語つなげて唱えると、1つの陣と威力が出ます。</p>
+<div id="slots"></div><p id="err" aria-live="polite"></p>
+<div class="row"><button id="deal">手札を8枚配る</button><button id="best" hidden>この手札の最高を見る</button></div><div id="hand"></div><p id="bestout" class="soft" aria-live="polite" style="margin-bottom:10px"></p><div class="row"><button id="rnd">おまかせ</button><button id="rev">順番を逆に</button><button id="next">結果を次の呪文に使う</button></div>
+<p class="soft" style="margin:16px 0 6px">試してみる</p><div class="row" id="pre"></div>
+</div><div>
+<svg id="circle" viewBox="0 0 400 400" role="img" aria-label="魔法陣"></svg>
+<div id="res" aria-live="polite" aria-atomic="true"><p class="soft">威力</p><p id="power">…</p><p id="calc"></p><p class="soft" id="expr">言葉を読み込んでいます</p><p class="big" id="word">…</p><p id="note" class="soft"></p></div>
+</div></section>
+<style>
+#prep{display:grid;gap:12px 24px}#form{display:grid;grid-template-columns:1fr auto 1fr auto;gap:8px;align-items:center;max-width:560px}
+#form input{width:100%}#out3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+@media(min-width:700px){#out3{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+<section id="prep"><div><h2>言葉を仕込む</h2><p class="soft">言葉から別の意味を抜くと、変質した候補が3つ出ます。押した言葉が呪文に加わります。</p></div>
+<div id="form"><input id="pa" list="dpa" autocomplete="off" value="灯台" aria-label="もとの言葉"><span>から</span><input id="pb" list="dpb" autocomplete="off" value="海" aria-label="抜く意味"><span>を抜く</span></div><datalist id="dpa"></datalist><datalist id="dpb"></datalist>
+<p id="perr" aria-live="polite" class="soft"></p><div class="row" id="ppre"></div><div id="out3"></div></section>
+<style>
+#simwrap{background:var(--field)}#simwrap section{max-width:1160px;margin:auto;padding:32px 16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px;margin-top:16px}@media(min-width:700px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.card{background:none;border:0;padding:0;text-align:center;border-radius:4px;min-height:0}.card b{display:block;font:400 22px/1.4 "Yuji Syuku",serif}
+#pick button{background:var(--bg)}#pick button[aria-pressed=true]{background:var(--hot);color:#132b28}
+</style>
+<div id="simwrap"><section><h2>似た言葉は、似た陣になるか</h2>
+<p class="soft">1語だけで陣の全部分を作り、近い5語と遠い2語を並べます。陣を押すと、その言葉が呪文の先頭に入ります。</p>
+<div class="row" id="pick" style="margin-top:12px"></div><div class="grid" id="sim"></div></section></div>
+<style>#rule{display:grid;gap:24px 40px}@media(min-width:800px){#rule{grid-template-columns:1fr 1fr}}table{border-collapse:collapse;width:100%}td{padding:7px 4px;border-bottom:1px solid var(--line)}td:last-child{text-align:right;color:var(--hot);white-space:nowrap}</style>
+<section><h2>威力の決まり方</h2><p style="margin:6px 0 16px">威力 ＝ 素材の力の合計（はじめの言葉は2倍）× 陣の倍率。倍率は1から始まり、役がそろうほど増えます。数値は仮のものです。</p><div id="rule">
+<table><tr><td>外形が2つ同じ</td><td>＋1</td></tr><tr><td>外形が2組そろう</td><td>＋2</td></tr><tr><td>外形が3つ同じ</td><td>＋3</td></tr><tr><td>外形が4つ同じ</td><td>＋8</td></tr><tr><td>「？」が生まれる</td><td>＋2</td></tr></table>
+<table><tr><td>角の数が2つ同じ</td><td>＋1</td></tr><tr><td>角の数が2組そろう</td><td>＋3</td></tr><tr><td>角の数が3つ同じ</td><td>＋4</td></tr><tr><td>角の数が4つ同じ</td><td>＋12</td></tr><tr><td>角の数が連番（3語／4語）</td><td>＋3／＋6</td></tr></table></div>
+<p class="soft" style="margin-top:12px">言葉の力は、もとの単語ベクトルの長さを10〜99に直したものです。どこにでも出てくる言葉は弱く、使われる場面の限られた言葉は強くなりやすいです。</p></section>
+<section><h2>陣の読み方</h2>
+<p>はじめの言葉が外形、2番目が骨格、3番目が中央の紋、結びが装飾を決めます。外周の文字は、言葉ごとに100次元すべてから作った固有の印です。内側の細い放射線は、計算結果の100次元を1本ずつ並べたものです。2語だけのときは、中央の紋を計算結果から作ります。線の色は計算結果の向きです。</p>
+<p class="soft" style="margin-top:12px">「？」は、結果の近さが0.53未満のときに出ます。この基準は仮の値です。単語ベクトルは <a href="https://github.com/WorksApplications/chiVe" style="color:var(--hot)">chiVe</a>（Works Applications、Apache-2.0）を収めた spaCy ja_core_news_lg（CC BY-SA 4.0）から、名詞など2万語を選び、300次元を100次元に縮めて使っています。加工後のデータも CC BY-SA 4.0 です。</p></section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',T=Math.PI*2,TH=.53;
+const ROLE=['はじめ：外形','2番目：骨格','3番目：中央の紋','結び：装飾と刻印'],SHAPE=['円','多角形','花弁','三日月','歯車','札','衛星付き','炎'];
+const PRE=['森 歌','沈黙 深海','竜 雨','灯台 夜','鏡 骨 月 祈り'];
+let K,I,Q,D,SD,PW,hand=[],last=null,focus=null,slots=[{w:'森',s:1},{w:'歌',s:1},{w:'',s:1},{w:'',s:1}];
+const vec=i=>{const a=new Float32Array(D);let l=0;for(let j=0;j<D;j++){a[j]=Q[i*D+j];l+=a[j]*a[j]}l=Math.sqrt(l);for(let j=0;j<D;j++)a[j]/=l;return a};
+const norm=a=>{let l=Math.hypot(...a);if(l<1e-6)return null;return a.map(x=>x/l)};
+let NR;
+function near(v,skip){const o=[];for(let i=0;i<K.length;i++){if(skip.has(i))continue;let c=0;for(let j=0;j<D;j++)c+=v[j]*Q[i*D+j];o.push([c/NR[i],i])}return o.sort((a,b)=>b[0]-a[0])}
+const uni=(v,j)=>1/(1+Math.exp(-1.7*v[j]/SD[j]));
+const pick=(v,j,n)=>Math.min(n-1,Math.floor(uni(v,j)*n));
+const shape=v=>(v[0]>0?1:0)+(v[1]>0?2:0)+(v[2]>0?4:0);
+const cor=v=>3+pick(v,6,7);
+const H=(k,j)=>((Math.imul(k*7919+j*104729+13,2654435761)>>>15)&1)?1:-1;
+const mixd=(v,k)=>{let s=0;for(let j=0;j<D;j++)s+=v[j]*H(k,j);return s};
+function rune(v,x,y,h,t){
+ const g=[];for(let r=0;r<3;r++)for(let c=0;c<2;c++){g.push([c-1,r-1,c,r-1]);g.push([r-1,c-1,r-1,c])}for(let r=0;r<2;r++)for(let c=0;c<2;c++){g.push([c-1,r-1,c,r]);g.push([c,r-1,c-1,r])}
+ const s=g.map((q,k)=>[mixd(v,k),q,k]).sort((a,b)=>b[0]-a[0]).slice(0,5+(mixd(v,40)>0?1:0)),co=Math.cos(t),si=Math.sin(t),W=h*.62,P=(a,b)=>(x+a*W*co-b*h*si).toFixed(1)+' '+(y+a*W*si+b*h*co).toFixed(1);
+ return s.map(([,q,k])=>{const b=mixd(v,50+k)*.9,mx=(q[0]+q[2])/2-(q[3]-q[1])*b*.5,my=(q[1]+q[3])/2+(q[2]-q[0])*b*.5;return`M${P(q[0],q[1])}Q${P(mx,my)} ${P(q[2],q[3])}`}).join('')}
+function draw(svg,p,cv,up=4){
+ svg.replaceChildren();const h=Math.round((Math.atan2(cv[4],cv[3])/T+1)*360)%360,A='var(--ink)',B=`hsl(${h} 85% 78%)`,C=`hsl(${(h+50+uni(cv,19)*200)%360} 75% 80%)`,BG='var(--bg)',f=x=>x.toFixed(1);
+ const G=document.createElementNS(NS,'g');svg.append(G);
+ const add=(t,a,to=G)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);to.append(e)},P=(r,t)=>[200+r*Math.sin(t),200-r*Math.cos(t)];
+ const line=(d,c,w,x)=>add('path',{d,fill:'none',stroke:c,'stroke-width':w,...x}),path=(fn,c,w,x,N=720)=>{let d='';for(let i=0;i<=N;i++){const t=i/N*T,q=P(fn(t),t);d+=(i?'L':'M')+f(q[0])+' '+f(q[1])}line(d+'Z',c,w,x)};
+ const circ=(x,y,r,c,w,o)=>add('circle',{cx:f(x),cy:f(y),r:f(r),fill:'none',stroke:c,'stroke-width':w,...o}),pts=(R,n,o)=>Array.from({length:n},(_,i)=>P(R,i/n*T+o)),poly=(R,n,o,c,w,x)=>add('polygon',{points:pts(R,n,o).map(q=>q.map(f).join()).join(' '),fill:'none',stroke:c,'stroke-width':w,...x});
+ const z=(v,j)=>v[j]/SD[j],k=shape(p[0].v);
+ {const v=p[0].v,m=5+pick(v,11,6),g=uni(v,12),wob=t=>{let s=0;for(let i=1;i<5;i++)s+=z(v,23+i)*Math.cos(m*i*t);return 3*Math.tanh(s/2)};
+  if(k===0){const r=1+pick(v,5,3);circ(200,200,187,A,2);for(let i=0;i<r;i++)circ(200,200,178-i*(7+g*6),A,.8,i%2?{'stroke-dasharray':`${2+g*8} 4`}:{})}
+  if(k===1){const c=2+pick(v,20,3);for(let i=0;i<c;i++)poly(188-i*2,m,i*Math.PI/m*(c===3?2/3:1),A,i?.8:2)}
+  if(k===2)for(const o of[0,6])path(t=>153-o+wob(t)+(24+g*10)*Math.pow(Math.abs(Math.sin(m*t/2)),.6+uni(v,21)),A,o?.8:1.8);
+  if(k===3){circ(200,200,188,A,1.8);const o=13+g*2.5;circ(200+o,200-o,188-o*1.42,A,1.2);const n=3+pick(v,20,6);for(let i=0;i<n;i++){const q=P(166,Math.PI*(1.02+.46*i/(n-1)));circ(...q,3+uni(v,24+i%6)*5,A,1)}}
+  if(k===4){const n=m*(2+pick(v,20,3));path(t=>169+(6+g*8)*Math.max(-1,Math.min(1,(1.5+uni(v,21)*5)*Math.sin(n*t))),A,1.8);circ(200,200,153,A,.7)}
+  if(k===5){for(const o of[0,8])add('rect',{x:62+o,y:4+o,width:276-2*o,height:392-2*o,rx:uni(v,21)>.6?18-o:0,fill:'none',stroke:A,'stroke-width':o?.8:2});let d='';for(let i=0;i<8;i++)for(const y of[34,366]){const w=v.map((x,j)=>x*H(i+(y>99?9:1),j)+x*.5);d+=rune(w,92+i*31,y,12,0)}line(d,A,1.5)}
+  if(k===6){circ(200,200,150,A,1.8);const r=12+g*7,t=pick(v,20,4);for(let i=0;i<m;i++){const o=i/m*T,q=P(168,o);circ(...q,r,A,1.4,{fill:BG});if(t===0)circ(...q,r*.5,A,.8);if(t===1)add('circle',{cx:q[0],cy:q[1],r:r*.4,fill:A});if(t>1){const n=t+1;add('polygon',{points:Array.from({length:n},(_,j)=>{const e=j/n*T+o;return f(q[0]+r*.75*Math.sin(e))+','+f(q[1]-r*.75*Math.cos(e))}).join(' '),fill:'none',stroke:A,'stroke-width':.9})}}}
+  if(k===7)for(const o of[0,1])path(t=>{const x=(m*(2+(uni(v,20)>.5))*t/T+o*.5)%1;return 150+(o?20:36)*Math.pow(1-x,.8+uni(v,21)*1.8)+(o?0:wob(t)*.5)},A,o?.8:1.7);
+  if(k!==5&&k!==6&&k!==3){const e=pick(v,17,6),n=m*(1+pick(v,18,3)),o=Math.PI/n;if(e)for(let i=0;i<n;i++){const t=i/n*T+o,q=P(159,t);if(e===1)circ(...q,2.6,A,1);if(e===2)add('circle',{cx:q[0],cy:q[1],r:2.2,fill:A});if(e>2){const a=P(151,t-(e===3?0:.045)),b=P(e===5?164:160,t),c=P(151,t+(e===3?0:.045));line(e===3?`M${a.map(f)}L${P(163,t).map(f)}`:`M${a.map(f)}L${b.map(f)}L${c.map(f)}`+(e===5?'Z':''),A,1)}}}
+ }
+ if(k===5)G.setAttribute('transform','translate(200 200)');
+ const G2=document.createElementNS(NS,'g');if(k===5){G.removeAttribute('transform');G2.setAttribute('transform','translate(200 200) scale(.84) translate(-200 -200)')}svg.append(G2);const add0=G;
+ const on=fn=>{const s=[...add0.childNodes].length;fn();[...add0.childNodes].slice(s).forEach(e=>G2.append(e))};
+ if(up<2)return;const v1=p[1].v,n=cor(v1),R=93,o1=(uni(v1,10)-.5)*T/n,V=pts(R,n,o1);
+ on(()=>{const v=v1,mx=Math.floor((n-1)/2),sk=1+pick(v,7,mx),bu=Math.tanh(z(v,33)/1.6)*.55;
+  const lace=(s,r,c,w,b)=>{const q=pts(r,n,o1);let d='';q.forEach((a,i)=>{const e=q[(i+s)%n],x=(a[0]+e[0])/2,y=(a[1]+e[1])/2;d+=`M${a.map(f)}Q${f(x+(200-x)*b)} ${f(y+(200-y)*b)} ${e.map(f)}`});line(d,c,w)};
+  lace(sk,R,A,1.4,bu);for(let s=1;s<=Math.floor(n/2);s++)if(s!==sk&&z(v,28+s)>.45)lace(s,R,A,.6,-bu*.6);
+  if(z(v,36)>0)lace(1+pick(v,37,mx),R*(.45+.3*uni(v,38)),A,.8,bu*.5);if(z(v,39)>.6)line(V.map(q=>`M200 200L${q.map(f)}`).join(''),A,.5);if(z(v,8)>0)poly(R,n,o1+Math.PI/n,A,.6);if(z(v,34)>0)circ(200,200,R,A,.7);
+  let d='';for(let j=0;j<D;j++){const t=j/D*T,a=P(110,t),b=P(110+Math.max(-1,Math.min(1,z(cv,j)/2.2))*8,t);d+=`M${a.map(f)}L${b.map(f)}`}line(d,B,1.1);circ(200,200,110,B,.4)});
+ if(up<3)return;on(()=>{const v=p[2].v,c=pick(v,40,6),u=j=>uni(v,j),q=2+pick(v,41,7);
+  if(c===0){const L=2+pick(v,13,3);for(let g=0;g<L;g++)path(t=>{let w=0;for(let i=0;i<5;i++){const j=44+g*10+i*2;w+=z(v,j)*Math.cos(q*(i+1)*t)+z(v,j+1)*Math.sin(q*(i+1)*t)}return 16+g*11+8*Math.tanh(w/2.8)},B,1.3)}
+  if(c===1){const a=2+pick(v,42,5),b=a+1+2*pick(v,43,4),l=.4+u(44)*.9,N=1400;for(const s of[1,.55]){let d='';for(let i=0;i<=N;i++){const t=i/N*T*a,e=b/a,x=Math.cos(t)+l*Math.cos(e*t),y=Math.sin(t)-l*Math.sin(e*t),r=52*s/(1+l);d+=(i?'L':'M')+f(200+x*r)+' '+f(200+y*r)}line(d,B,s===1?1.1:.8)}}
+  if(c===2){const n=3+pick(v,42,5),c=5+pick(v,43,6),w=(u(44)-.5)*.7;for(let i=0;i<c;i++)poly(54*Math.pow(.8+.08*u(45),i),n,i*w,B,1.1)}
+  if(c===3)for(let g=0;g<2+pick(v,42,2);g++){const m=q+pick(v,46+g,3),R=54-g*17,wd=.25+u(48+g)*.6;let d='';for(let i=0;i<m;i++){const t=i/m*T+g*Math.PI/m,a=P(R*.62,t-wd/m*3),b=P(R,t),e=P(R*.62,t+wd/m*3);d+=`M200 200Q${a.map(f)} ${b.map(f)}Q${e.map(f)} 200 200`}line(d,B,1.2)}
+  if(c===4)for(let g=0;g<5;g++){const n=q+2+pick(v,50+g,4)*(g>1?2:1),r=10+g*11;for(let i=0;i<n;i++){const s=P(r,i/n*T+u(60+g)*T/n),a=1+3.6*u(66+(g*3+i)%30%(D-66));z(v,55+g)>0?add('circle',{cx:f(s[0]),cy:f(s[1]),r:f(a),fill:B}):circ(...s,a,B,1)}}
+  if(c===5){const m=2+pick(v,42,6),tw=1.2+u(43)*4.5,s=z(v,44)>0?1:-1;for(let i=0;i<m;i++){let d='';for(let j=0;j<=70;j++){const e=j/70,t=i/m*T+s*e*tw,a=P(5+50*e+3*Math.sin(e*(8+20*u(45)))*u(46),t);d+=(j?'L':'M')+a.map(f)}line(d,B,1.3)}circ(200,200,56,B,.6)}});
+ if(up<4)return;on(()=>{const v=p[3].v,o=pick(v,14,10),r=7+uni(v,16)*5,S={fill:BG,stroke:C,'stroke-width':1.5};
+  const ng=(x,y,n,r,t,s=1)=>add('polygon',{points:Array.from({length:n*(s<1?2:1)},(_,i)=>{const e=i/(n*(s<1?2:1))*T+t,q=s<1&&i%2?r*s:r;return f(x+q*Math.sin(e))+','+f(y-q*Math.cos(e))}).join(' '),...S});
+  V.forEach(([x,y],i)=>{const t=i/n*T+o1,c=(r,g)=>add('circle',{cx:f(x),cy:f(y),r:f(r),...S,...g});
+   if(o===0)c(r);if(o===1)ng(x,y,4,r,t);if(o===2){c(r);c(r*.35,{fill:C})}if(o===3)ng(x,y,3,r*1.15,t);if(o===4){let d='';for(const e of[-.13,0,.13])d+=`M${P(R-13,t+e).map(f)}L${P(R+8,t+e).map(f)}`;line(d,C,1.7)}if(o===5){c(r*.8);line(`M${f(x-r*1.4)} ${f(y)}h${f(r*2.8)}M${f(x)} ${f(y-r*1.4)}v${f(r*2.8)}`,C,1.3)}
+   if(o===6)ng(x,y,4+pick(v,15,4),r*1.2,t,.45);if(o===7){c(r);const q=P(R+r*.45,t);add('circle',{cx:f(q[0]),cy:f(q[1]),r:f(r*.75),fill:BG,stroke:C,'stroke-width':1})}if(o===8){ng(x,y,6,r*1.1,t);ng(x,y,3,r*.7,t)}if(o===9)for(const e of[-1,0,1]){const q=P(R+(e?0:5),t+e*.09);add('circle',{cx:f(q[0]),cy:f(q[1]),r:f(r*.36),fill:C})}});
+  circ(200,200,145,C,1);circ(200,200,121,C,.8);const L=[...new Set(p.map(x=>x.v))],c=Math.ceil((10+pick(v,22,4)*2)/L.length)*L.length;let d='';for(let i=0;i<c;i++){const t=i/c*T,q=P(133,t);d+=rune(L[i%L.length],q[0],q[1],8.5,t)}line(d,C,1.4,{'stroke-linecap':'round'})})
+}
+function run(){
+ const use=slots.filter(x=>x.w),bad=use.filter(x=>!I.has(x.w));
+ $('err').textContent=bad.length?`「${bad.map(x=>x.w).join('」「')}」は2万語の中にありません。別の書き方を試してください。`:use.length<2?'2語以上入れてください。':'';
+ slots.forEach((x,i)=>{const e=$('w'+i);if(e.value!==x.w)e.value=x.w;$('t'+i).textContent=I.has(x.w)?tr(I.get(x.w)):'';});
+ drawHand();if(bad.length||use.length<2){$('power').textContent='—';$('calc').textContent='';return}
+ const vs=use.map(x=>({v:vec(I.get(x.w)),s:x.s})),raw=new Float32Array(D);vs.forEach(x=>{for(let j=0;j<D;j++)raw[j]+=x.s*x.v[j]});
+ const sum=norm(raw);if(!sum){$('err').textContent='足し合わせた結果がゼロになりました。言葉を変えてください。';return}
+ const crest=vs.length>2?vs[2]:{v:sum,s:1};
+ draw($('circle'),[vs[0],vs[1],crest,vs[vs.length-1]],sum);
+ const c=near(sum,new Set(use.map(x=>I.get(x.w)))).slice(0,6),q=c[0][0]<TH;last=K[c[0][1]];
+ const ex=use.map((x,i)=>x.w).join(' ＋ ');$('expr').textContent=ex;
+ $('word').textContent=q?'？':last;const pw=power(use.map(x=>I.get(x.w)),q);$('power').textContent=pw.t.toLocaleString('ja-JP');$('calc').textContent=`素材 ${pw.base} × 陣 ${pw.m}`+(pw.o.length?`（${pw.o.map(x=>x[0]+' ＋'+x[1]).join('、')}）`:'（役なし）');
+ $('note').textContent=(q?`「${last}」と「${K[c[1][1]]}」のあいだ（近さ ${c[0][0].toFixed(2)}）`:`近さ ${c[0][0].toFixed(2)}`)+'　ほかの候補：'+c.slice(q?2:1).map(x=>K[x[1]]).join('、');
+ $('circle').setAttribute('aria-label',`${ex}の魔法陣。外形は${SHAPE[shape(vs[0].v)]}。結果は${q?'未定義':last}`);
+ const names=[...new Set([...use.map(x=>x.w),last])];if(!names.includes(focus))focus=names[0];
+ $('pick').replaceChildren(...names.map(w=>{const b=document.createElement('button');b.textContent=w;b.setAttribute('aria-pressed',w===focus);b.onclick=()=>{focus=w;run()};return b}));sim();
+}
+const tr=j=>{const v=vec(j);return`${SHAPE[shape(v)]}・${cor(v)}角・力${PW[j]}`};
+function roles(ids){const g=f=>{const m={};ids.forEach(i=>{const k=f(vec(i));m[k]=(m[k]||0)+1});return Object.values(m).sort((a,b)=>b-a)},o=[],a=g(shape),b=g(cor),c=[...new Set(ids.map(i=>cor(vec(i))))].sort((x,y)=>x-y);
+ if(a[0]===4)o.push(['外形が4つ同じ',8]);else if(a[0]===3)o.push(['外形が3つ同じ',3]);else if(a[1]===2)o.push(['外形が2組',2]);else if(a[0]===2)o.push(['外形が2つ同じ',1]);
+ if(b[0]===4)o.push(['角が4つ同じ',12]);else if(b[0]===3)o.push(['角が3つ同じ',4]);else if(b[1]===2)o.push(['角が2組',3]);else if(b[0]===2)o.push(['角が2つ同じ',1]);
+ if(ids.length>2&&c.length===ids.length&&c[c.length-1]-c[0]===ids.length-1)o.push(['角が連番',ids.length===4?6:3]);return o}
+function power(ids,q){const o=roles(ids);if(q)o.push(['「？」が生まれた',2]);const base=ids.reduce((a,i)=>a+PW[i],PW[ids[0]]),m=1+o.reduce((a,x)=>a+x[1],0);return{o,base,m,t:base*m}}
+function drawHand(){$('hand').replaceChildren(...hand.map(j=>{const b=document.createElement('button'),w=document.createElement('b'),t=document.createElement('span'),on=slots.some(x=>x.w===K[j]);w.textContent=K[j];t.textContent=tr(j);b.append(w,t);b.setAttribute('aria-pressed',on);
+ b.onclick=()=>{let u=slots.filter(x=>x.w);if(on)u=u.filter(x=>x.w!==K[j]);else{if(u.length>3)u.pop();u.push({w:K[j],s:1})}set(u)};return b}))}
+function best(){let B=null;const h=hand;for(let a=0;a<8;a++)for(let b=a+1;b<8;b++)for(let c=b+1;c<8;c++)for(let d=c+1;d<8;d++){const s=[h[a],h[b],h[c],h[d]].sort((x,y)=>PW[y]-PW[x]),v=new Float32Array(D);s.forEach(i=>{const x=vec(i);for(let j=0;j<D;j++)v[j]+=x[j]});const z=norm(v),p0=power(s,true);if(B&&p0.t<=B.t)continue;const q=near(z,new Set(s))[0][0]<TH,p=power(s,q);if(!B||p.t>B.t)B={t:p.t,s}}return B}
+function card(j,sub,go){const b=document.createElement('button');b.className='card';const s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 400 400');s.setAttribute('aria-hidden','true');const x=vec(j),q={v:x,s:1};draw(s,[q,q,q,q],x);
+ const t=document.createElement('b'),m=document.createElement('span');t.textContent=K[j];m.className='soft';m.textContent=sub(x);const y=document.createElement('span');y.textContent=tr(j);y.style.cssText='display:block;font-size:13px;color:var(--hot)';b.append(s,t,y,m);b.onclick=go;return b}
+function prep(){
+ const a=$('pa').value.trim(),c=$('pb').value.trim(),bad=[a,c].filter(w=>w&&!I.has(w));$('perr').textContent=bad.length?`「${bad.join('」「')}」は2万語の中にありません。`:!a||!c?'2つの言葉を入れてください。':a===c?'別の言葉を入れてください。':'';
+ if($('perr').textContent)return;const i=I.get(a),j=I.get(c),x=vec(i),y=vec(j),v=norm(x.map((q,k)=>q-y[k]));
+ $('out3').replaceChildren(card(i,()=>'もとの言葉',()=>put(a)),...near(v,new Set([i,j])).slice(0,3).map(([p,k])=>card(k,()=>`${a} − ${c}・近さ ${p.toFixed(2)}`,()=>put(K[k]))))}
+function put(w){let i=slots.findIndex(x=>!x.w);if(i<0)i=3;slots[i]={w,s:1};run();scrollTo({top:0})}
+function sim(){
+ const i=I.get(focus),v=vec(i),o=near(v,new Set([i])),far=o.slice(-3000).filter(x=>x[1]<4000);
+ const L=[[1,i],...o.slice(0,5),far[Math.floor(far.length/3)],far[far.length-1]].filter(Boolean);
+ $('sim').replaceChildren(...L.map(([c,j],n)=>card(j,x=>(n?`近さ ${c.toFixed(2)}`:'もとの言葉'),()=>{slots[0]={w:K[j],s:1};run();scrollTo({top:0})})));
+}
+const set=a=>{slots=[0,1,2,3].map(i=>a[i]||{w:'',s:1});run()};
+slots.forEach((_,i)=>{const d=document.createElement('div');d.className='slot';const l=document.createElement('label'),e=document.createElement('input'),dl=document.createElement('datalist');
+ l.textContent=ROLE[i];l.htmlFor=e.id='w'+i;dl.id='d'+i;e.setAttribute('list',dl.id);e.autocomplete='off';e.placeholder=i>1?'なくてもよい':'言葉';
+ e.oninput=()=>{const x=e.value.trim();if(K&&x)dl.replaceChildren(...K.filter(w=>w.startsWith(x)).slice(0,8).map(w=>new Option(w)))};
+ e.onchange=()=>{slots[i].w=e.value.trim();if(K)run()};const tt=document.createElement('small');tt.id='t'+i;d.append(l,e,tt,dl);$('slots').append(d)});
+PRE.forEach(p=>{const a=p.split(' ').map(x=>({w:x.replace('-',''),s:x[0]==='-'?-1:1})),b=document.createElement('button');b.textContent=a.map((x,i)=>(x.s<0?'−':i?'＋':'')+x.w).join('');b.onclick=()=>K&&set(a.map(x=>({...x})));$('pre').append(b)});
+for(const k of['pa','pb']){const e=$(k);e.oninput=()=>{const x=e.value.trim();if(K&&x)$('d'+k).replaceChildren(...K.filter(w=>w.startsWith(x)).slice(0,8).map(w=>new Option(w)))};e.onchange=()=>K&&prep()}
+[['灯台','海'],['雪','冬'],['花火','夏'],['月','夜'],['病院','病気'],['竜','翼']].forEach(([a,c])=>{const b=document.createElement('button');b.textContent=`${a} − ${c}`;b.onclick=()=>{if(K){$('pa').value=a;$('pb').value=c;prep()}};$('ppre').append(b)});
+$('deal').onclick=()=>{if(!K)return;const s=new Set;while(s.size<8)s.add(100+Math.floor(Math.random()*4900));hand=[...s];$('best').hidden=false;$('bestout').textContent='';set([])};
+$('best').onclick=()=>{const b=best();$('bestout').textContent=`最高は ${b.t.toLocaleString('ja-JP')}：${b.s.map(i=>K[i]).join(' ＋ ')}`};
+$('rnd').onclick=()=>{if(!K)return;const n=2+Math.floor(Math.random()*3),s=new Set;while(s.size<n)s.add(K[60+Math.floor(Math.random()*5000)]);set([...s].map((w,i)=>({w,s:1})))};
+$('rev').onclick=()=>K&&set(slots.filter(x=>x.w).reverse());
+$('next').onclick=()=>{if(!last)return;set([{w:last,s:1},{w:K[60+Math.floor(Math.random()*5000)],s:1}])};
+window.claude?.hot?.snapshot?.(()=>({slots,hand:hand.map(j=>K[j]),pa:$('pa').value,pb:$('pb').value}));
+async function start(d){
+ if(Array.isArray(d?.slots)&&d.slots.length===4)slots=d.slots.map(x=>({w:x.w,s:1}));if(d?.pa)$('pa').value=d.pa;if(d?.pb)$('pb').value=d.pb;
+ try{const r=await fetch('vocab.json');if(!r.ok)throw 0;const rd=r.body.getReader(),ch=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;$('expr').textContent=`言葉を読み込んでいます（${(n/1e6).toFixed(1)}MB）`}
+ const o=JSON.parse(await new Blob(ch).text())[0];K=o.words.split(' ');D=o.dim;I=new Map(K.map((w,i)=>[w,i]));const b=atob(o.vec);Q=new Int8Array(b.length);for(let i=0;i<b.length;i++)Q[i]=b.charCodeAt(i);
+ NR=new Float32Array(K.length);SD=new Float32Array(D);for(let i=0;i<K.length;i++){let l=0;for(let j=0;j<D;j++)l+=Q[i*D+j]**2;NR[i]=Math.sqrt(l);for(let j=0;j<D;j++)SD[j]+=(Q[i*D+j]/NR[i])**2}for(let j=0;j<D;j++)SD[j]=Math.sqrt(SD[j]/K.length);
+ const y=await fetch('power.json');if(!y.ok)throw 0;PW=(await y.json())[0].pow;if(Array.isArray(d?.hand)&&d.hand.length===8&&d.hand.every(w=>I.has(w))){hand=d.hand.map(w=>I.get(w));$('best').hidden=false}
+ run();prep()}catch(e){$('expr').textContent='言葉のデータを読み込めませんでした。ページを開き直してください。';$('word').textContent='';console.error(e)}
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script></body></html>
