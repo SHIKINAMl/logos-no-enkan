@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createWords, dot, nearestMany, powerOf, vectorOf } from '../src/core/words.ts';
 import { effectOf, levelOf, relation } from '../src/core/spell.ts';
-import { bondsOf, cast, chooseHand, newGame, omensOf, proceed, strongestCast, takePrize } from '../src/game/game.ts';
+import { deckNameOf } from '../src/core/deck.ts';
+import { drawPaths, reachOf, systemOf } from '../src/game/paths.ts';
+import { bondsOf, cast, chooseHand, choosePath, newGame, omensOf, pathOmensOf, proceed, strongestCast, takePrize } from '../src/game/game.ts';
 
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
 const words = createWords(json('../prototype/vocab.json'), json('../prototype/power.json'));
@@ -11,18 +13,19 @@ const world = { words, table: json('../prototype/tab.json') };
 const BATTLE = json('../src/data/battle.json');
 // 試作は、敵、体力、手札の上限が今と違い、名前に魔法の向きを足さない。照合では試作に合わせ、イベントは素通りする
 const prototype = { ...world, words: { ...words, magic: words.magic.map(() => 0) }, battle: json('./prototype_battle.json') };
+const ENEMIES = Object.values(BATTLE.enemies).flat();
 const golden = json('./game_golden.json');
 
 const PHASE = { fight: 'fighting', prize: 'prize', win: 'won', lose: 'lost' };
 /** 種 seed で、並んだ順に2語を選んで始める */
-const begin = (seed) => { const s = newGame(world, seed); return chooseHand(world, s, s.offers.slice(0, 2)); };
+const begin = (seed) => { const s = newGame(world, seed); return choosePath(world, chooseHand(world, s, s.offers.slice(0, 2)), 0); };
 /** 途中で変えられていないかを確かめるため、奥まで凍らせる */
 const freeze = (x) => { if (x && typeof x === 'object') { Object.values(x).forEach(freeze); Object.freeze(x); } return x; };
 
 for (const g of golden) test(`種${g.seed}：試作と同じ進み方をする`, () => {
   // 始め方は試作から変えたので、試作の手札と敵から始める
   const offers = g.packs[g.pack], size = offers.length;
-  const first = chooseHand({ ...prototype, battle: { ...prototype.battle, startingHand: { size } } }, { phase: 'choosing', seed: g.seed, random: g.seed, offers }, offers);
+  const first = choosePath(prototype, chooseHand({ ...prototype, battle: { ...prototype.battle, startingHand: { size } } }, { phase: 'choosing', seed: g.seed, random: g.seed, offers }, offers), 0);
   // 力の決め方も試作から変えたので、試作の力で始める
   let state = freeze({ ...first, hand: offers.map((word) => ({ word, power: powerOf(words, word) })), enemies: g.enemies });
   for (const s of g.steps) {
@@ -36,7 +39,9 @@ for (const g of golden) test(`種${g.seed}：試作と同じ進み方をする`,
     if (!s.prizes) continue;
     // 奪う候補の選び方も試作から変えたので、試作の候補に差し替えて続ける
     const prizes = s.prizes.map(([word, power]) => ({ word, power, source: 'enemy' }));
-    state = freeze(proceed(prototype, freeze(takePrize(prototype, { ...state, prizes }, s.take))));
+    // 敵の並べ方も試作から変えたので、道を1つ選んだうえで、試作の敵に戻す
+    const path = proceed(prototype, freeze(takePrize(prototype, { ...state, enemies: g.enemies.slice(0, s.battle + 1), prizes }, s.take)));
+    state = freeze({ ...choosePath(prototype, path, 0), enemies: g.enemies });
     assert.ok(!('prizes' in state) && !('trials' in state));
   }
   assert.deepEqual(state.hand.map((c) => [c.word, c.power]), g.hand);
@@ -73,13 +78,17 @@ test('最初の言葉の兆しは、関係の種類と段階だけを知らせ�
   }
 });
 
-test('1戦目の敵には、どの2語を選んでも、最初の組が必ず効く', () => {
+test('1戦目に並ぶ敵には、どの2語を選んでも、最初の組が必ず効く', () => {
   for (let seed = 1; seed <= 10; seed++) {
     const start = newGame(world, seed);
     start.offers.forEach((a, i) => start.offers.slice(i + 1).forEach((b) => {
-      const state = chooseHand(world, start, [a, b]);
-      assert.ok(['weak', 'good'].includes(omensOf(world, state).links[a][b].effect), `種${seed}：${a}と${b}`);
-      assert.equal(new Set(state.enemies).size, BATTLE.hp.length);
+      const road = chooseHand(world, start, [a, b]);
+      assert.equal(new Set(road.paths).size, BATTLE.paths);
+      road.paths.forEach((_, i) => {
+        const state = choosePath(world, road, i);
+        assert.deepEqual(state.enemies, [road.paths[i]]);
+        assert.ok(['weak', 'good'].includes(omensOf(world, state).links[a][b].effect), `種${seed}：${a}と${b}`);
+      });
     }));
   }
 });
@@ -133,8 +142,9 @@ test('兆しは、唱えたときの関係と効き目と同じで、数字は�
 });
 
 test('敵と最初の言葉は、すべて語彙にある', () => {
-  const missing = [...BATTLE.enemies, ...BATTLE.lastEnemies, ...BATTLE.seeds].filter((w) => !words.index.has(w));
+  const missing = [...ENEMIES, ...BATTLE.lastEnemies, ...BATTLE.seeds].filter((w) => !words.index.has(w));
   assert.deepEqual(missing, []);
+  assert.equal(new Set(ENEMIES).size, ENEMIES.length, '2つの系統に入る敵はいない');
 });
 
 test('奪う候補は、敵と、敵に共鳴する言葉と、敵に反発する言葉。唱えた言葉ととても近いものは出ない', () => {
@@ -145,7 +155,7 @@ test('奪う候補は、敵と、敵に共鳴する言葉と、敵に反発す�
     assert.deepEqual(state.prizes.map((p) => p.source), ['enemy', 'kin', 'shadow']);
     const [self, kin, shadow] = state.prizes, to = (w) => relation(foe, vectorOf(words, w), world.table);
     assert.equal(self.word, enemy);
-    assert.ok(self.power > kin.power && kin.power > shadow.power);
+    assert.ok(self.power === kin.power && kin.power === shadow.power, '3つの候補の力は同じ');
     assert.equal(to(kin.word).kind, 'resonance');
     assert.equal(to(shadow.word).kind, 'repulsion');
     for (const { word } of [kin, shadow]) for (const w of names) {
@@ -157,13 +167,13 @@ test('奪う候補は、敵と、敵に共鳴する言葉と、敵に反発す�
 
 test('奪う言葉は、奥の敵ほど強い', () => {
   const start = begin(3), names = start.hand.map((c) => c.word);
-  const power = (battle) => cast(world, { ...start, battle, hp: 1 }, names).state.prizes.at(-1).power;
+  const power = (battle) => cast(world, { ...start, battle, enemies: Array(9).fill(start.enemies[0]), hp: 1 }, names).state.prizes.at(-1).power;
   assert.ok(power(0) < power(4) && power(4) < power(8));
 });
 test('敵に効いた組の言葉だけが育ち、唱えた威力には、育つ前の力を使う', () => {
   const start = begin(1), rates = BATTLE.power.grow, seen = new Set();
   const hand = ['森', '海', '星', '夜', '台所'].map((word) => ({ word, power: 100 })), names = ['森', '海', '星', '夜'];
-  for (const enemy of BATTLE.enemies) {
+  for (const enemy of ENEMIES) {
     const { spell, grown, powers, state } = cast(world, freeze({ ...start, hand, enemies: start.enemies.map(() => enemy), hp: 1e9 }), names);
     assert.deepEqual(powers, [100, 100, 100, 100]);
     names.forEach((word, i) => {
@@ -181,7 +191,64 @@ test('敵に効いた組の言葉だけが育ち、唱えた威力には、育�
 test('出さないと決めた言葉は、最初の候補にも、奪う候補にも、儀式にも出ない', () => {
   const HIDDEN = JSON.parse(readFileSync(new URL('../src/data/hidden_words.json', import.meta.url), 'utf8')).map((i) => words.list[i]);
   assert.ok(HIDDEN.includes('癩病') && HIDDEN.includes('コカイン'));
-  for (const w of [...BATTLE.enemies, ...BATTLE.lastEnemies, ...BATTLE.seeds]) assert.ok(!HIDDEN.includes(w), w);
+  for (const w of [...ENEMIES, ...BATTLE.lastEnemies, ...BATTLE.seeds]) assert.ok(!HIDDEN.includes(w), w);
   const near = HIDDEN.slice(0, 40).flatMap((w) => nearestMany(words, vectorOf(words, w), 5, () => true));
   assert.ok(near.every((w) => !HIDDEN.includes(w)));
+});
+
+test('道には別々の系統の敵が並ぶ。直前の系統は出ず、すべての系統に会うまで同じ系統とは戦わない', () => {
+  const systems = BATTLE.enemies, names = Object.keys(systems), seen = new Set();
+  for (let seed = 1; seed <= 200; seed++) {
+    const random = { random: seed }, fought = [];
+    for (let battle = 0; battle < BATTLE.hp.length - 1; battle++) {
+      const paths = drawPaths(random, systems, ENEMIES, fought, 2), kinds = paths.map((e) => systemOf(systems, e));
+      assert.notEqual(kinds[0], kinds[1]);
+      assert.ok(paths.every((e) => !fought.includes(e)));
+      if (battle) assert.ok(!kinds.includes(systemOf(systems, fought.at(-1))));
+      // 残りが1つになるまでは、まだ戦っていない系統だけが並ぶ
+      if (battle < names.length - 1) assert.ok(kinds.every((k) => !fought.some((e) => systemOf(systems, e) === k)));
+      paths.forEach((e) => seen.add(e));
+      fought.push(paths[seed % 2]);
+    }
+  }
+  assert.equal(seen.size, ENEMIES.length, 'どの敵にも会える');
+});
+
+test('1周を通して、道を選んで進み、最後の戦いには最後の敵が並ぶ', () => {
+  let state = begin(5);
+  for (let battle = 0; battle < BATTLE.hp.length - 1; battle++) {
+    assert.deepEqual([state.battle, state.hp, state.castsLeft, state.enemies.length], [battle, BATTLE.hp[battle], BATTLE.castsPerBattle, battle + 1]);
+    const { state: prize } = cast(world, { ...state, hp: 1 }, state.hand.slice(0, 2).map((c) => c.word));
+    const road = freeze(proceed(world, takePrize(world, prize, null)));
+    assert.equal(road.phase, 'path');
+    assert.deepEqual(road, proceed(world, takePrize(world, prize, null)), '同じ状態からは同じ道');
+    assert.ok(road.paths.every((e) => !state.enemies.includes(e) && !road.hand.some((c) => c.word === e)));
+    assert.equal(road.paths.every((e) => BATTLE.lastEnemies.includes(e)), battle === BATTLE.hp.length - 2);
+    assert.throws(() => choosePath(world, road, 2), /その道はありません/);
+    assert.throws(() => cast(world, road, [road.hand[0].word]), /今はできない/);
+    state = choosePath(world, road, battle % 2);
+    assert.ok(!('paths' in state));
+  }
+  assert.equal(cast(world, { ...state, hp: 1 }, state.hand.map((c) => c.word)).state.phase, 'won');
+});
+
+test('道の兆しは、手札で一番強い並びの効き目を、段階だけで知らせる', () => {
+  const hand = ['森', '海', '星', '夜', '剣'].map((word, i) => ({ word, power: 30 + 10 * i })), paths = ['吹雪', '契約'];
+  const orders = hand.flatMap((a) => hand.flatMap((b) => hand.flatMap((c) => hand.map((d) => [a, b, c, d])))).filter((o) => new Set(o).size === 4);
+  const omens = pathOmensOf(world, { hand, paths });
+  paths.forEach((enemy, i) => {
+    const spells = orders.map((o) => cast({ ...world, battle: { hp: [1e9] } }, { ...begin(1), hand, enemies: [enemy], hp: 1e9 }, o.map((c) => c.word)).spell);
+    const reach = Math.max(...spells.map((s) => s.damage)) / Math.max(...spells.map((s) => s.base));
+    assert.ok(Math.abs(reach - reachOf(words, world.table, hand, enemy, 4)) < 0.01);
+    assert.equal(omens[i], effectOf(reachOf(words, world.table, hand, enemy, 4)));
+  });
+});
+
+test('デッキの名前は、力で重みを付けた和に一番近い、手札にない言葉', () => {
+  const deck = (...cards) => cards.map(([word, power]) => ({ word, power }));
+  const hand = deck(['冥府', 300], ['迷宮', 293], ['冥界', 255], ['車止め', 249], ['叢書', 208], ['使者', 203], ['悪魔', 197], ['死神', 197]);
+  assert.equal(deckNameOf(words, hand), '邪神');
+  assert.equal(deckNameOf(words, [...hand].reverse()), '邪神', '並び順によらない');
+  assert.ok(!hand.some((c) => c.word === deckNameOf(words, hand)));
+  assert.notEqual(deckNameOf(words, deck(['海', 300], ['剣', 30])), deckNameOf(words, deck(['海', 30], ['剣', 300])), '強い言葉ほど、名前に響く');
 });

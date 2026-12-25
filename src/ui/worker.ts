@@ -1,9 +1,10 @@
 // 単語ベクトルを持ち、重い計算をまとめて引き受ける Web Worker。
 // 画面の側は engine.ts を通して呼ぶ。
-import { chantOf, relation } from '../core/spell.ts';
+import { deckNameOf } from '../core/deck.ts';
+import { chantOf, relation, type Card } from '../core/spell.ts';
 import { vectorOf } from '../core/words.ts';
 import { spellCircle, wordCircle } from '../circle/compose.ts';
-import { bondsOf, cast, chooseHand, chooseTrial, newGame, omensOf, proceed, takePrize, tryEvent, type FightingState, type GameState, type World } from '../game/game.ts';
+import { bondsOf, cast, chooseHand, choosePath, chooseTrial, newGame, omensOf, pathOmensOf, proceed, takePrize, tryEvent, type FightingState, type GameState, type PathState, type World } from '../game/game.ts';
 import { loadWords } from './data.ts';
 
 function createOperations(world: World) {
@@ -16,6 +17,10 @@ function createOperations(world: World) {
     tryEvent: (state: GameState, names: string[]) => tryEvent(world, state, names),
     chooseTrial: (state: GameState, index: number, discard: string | null) => chooseTrial(world, state, index, discard),
     proceed: (state: GameState) => proceed(world, state),
+    choosePath: (state: GameState, index: number) => choosePath(world, state, index),
+    pathOmens: (state: PathState) => pathOmensOf(world, state),
+    /** デッキの名前 */
+    deckName: (hand: Card[]) => deckNameOf(words, hand),
     omens: (state: FightingState) => omensOf(world, state),
     /** 唱えた結果と、その陣 */
     cast(state: GameState, names: string[]) {

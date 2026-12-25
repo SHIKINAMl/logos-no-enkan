@@ -8,7 +8,7 @@ import { createWords, vectorOf } from '../src/core/words.ts';
 import { affinity, effectOf, levelOf, relation } from '../src/core/spell.ts';
 import { TRIES, describeEvent, sameMaterials } from '../src/game/events.ts';
 import BATTLE from '../src/data/battle.json' with { type: 'json' };
-import { bondsOf, cast, chooseHand, chooseTrial, handLimitOf, newGame, proceed, takePrize, timesOf, tryEvent } from '../src/game/game.ts';
+import { bondsOf, cast, chooseHand, choosePath, pathOmensOf, chooseTrial, handLimitOf, newGame, proceed, takePrize, timesOf, tryEvent } from '../src/game/game.ts';
 import { nextRandom } from '../src/game/random.ts';
 
 /**
@@ -23,6 +23,8 @@ export const PLAYERS = {
   '人なみ・兆しを見ない': { noise: 30, events: 'random' },
   '人なみ・関係の兆しだけ': { noise: 30, sees: 'links', events: 'random' },
   '人なみ・100通り試す': { noise: 30, sees: 'tier', tries: 100, events: 'random' },
+  // 道の兆しを見ずに、敵を無作為に選ぶ
+  '人なみ・道は無作為': { noise: 30, sees: 'tier', tries: 100, events: 'random', onePath: true },
   '人なみ・30通り試す': { noise: 30, sees: 'tier', tries: 30, events: 'random' },
   '人なみ・共鳴だけ狙う': { noise: 30, sees: 'tier', only: 'resonance', events: 'random' },
   '人なみ・反発だけ狙う': { noise: 30, sees: 'tier', only: 'repulsion', events: 'random' },
@@ -79,6 +81,16 @@ function begin(world, state, player, r) {
   return chooseHand(world, state, pairs.reduce((a, b) => (b.score > a.score ? b : a)).words);
 }
 
+/** 兆しを見る人は、通りやすそうな敵（同じなら無作為）へ進む。見ない人は無作為 */
+function walk(world, state, player, r, log) {
+  const omens = pathOmensOf(world, state), rank = { weak: 3, good: 2, shallow: 1, none: 0 };
+  for (const o of omens) log.omens[o] = (log.omens[o] ?? 0) + 1;
+  if (rank[omens[0]] !== rank[omens[1]]) log.differ++;
+  log.paths++;
+  const score = omens.map((o) => (player.sees === 'tier' && !player.onePath ? rank[o] : 0) + nextRandom(r) * 0.9);
+  return choosePath(world, state, score.indexOf(Math.max(...score)));
+}
+
 function playEvent(world, state, player, r, log) {
   if (player.events === 'skip') return proceed(world, state);
   const { event } = state;
@@ -101,8 +113,8 @@ function closeness({ words, table }, hand, word, either = false) {
 
 export function playOnce(world, player, seed) {
   const r = { random: seed * 7919 };
-  const log = { won: false, battle: 0, casts: BATTLE.hp.map(() => 0), damage: BATTLE.hp.map(() => []), size: [], first: [], top: [], mean: [], kinds: { resonance: 0, repulsion: 0, unrelated: 0 }, events: {}, near: [] };
-  let state = begin(world, newGame(world, seed), player, r);
+  const log = { won: false, battle: 0, casts: BATTLE.hp.map(() => 0), damage: BATTLE.hp.map(() => []), size: [], first: [], top: [], mean: [], kinds: { resonance: 0, repulsion: 0, unrelated: 0 }, events: {}, near: [], omens: {}, differ: 0, paths: 0 };
+  let state = walk(world, begin(world, newGame(world, seed), player, r), player, r, log);
   while (state.phase === 'fighting') {
     const { spell, state: next } = cast(world, state, chooseSpell(world, state, player, r));
     if (!log.casts[state.battle]) { log.size[state.battle] = state.hand.length; log.first[state.battle] = spell.damage; const p = state.hand.map((c) => c.power); log.top[state.battle] = Math.max(...p); log.mean[state.battle] = Math.round(p.reduce((a, b) => a + b) / p.length); }
@@ -119,7 +131,7 @@ export function playOnce(world, player, seed) {
       : state.prizes.map((p) => p.power * (1 + closeness(world, state.hand, p.word, true)));
     const best = value.reduce((a, x, i) => (x > value[a] ? i : a), 0);
     const event = takePrize(world, state, best, state.hand.length >= handLimitOf(world) ? weakest(state.hand) : null);
-    state = playEvent(world, event, player, r, log);
+    state = walk(world, playEvent(world, event, player, r, log), player, r, log);
   }
   log.won = state.phase === 'won';
   return log;
@@ -144,6 +156,8 @@ export function summarize(name, logs) {
     手札: reached.map((ls, b) => median(ls.map((l) => l.size[b]))).join('/'),
     魔力の平均: reached.map((ls, b) => median(ls.map((l) => l.mean[b]))).join('/'),
     最強の魔力: reached.map((ls, b) => median(ls.map((l) => l.top[b]))).join('/'),
+    道の兆し: ['weak', 'good', 'shallow', 'none'].map((o) => logs.reduce((s, l) => s + (l.omens[o] ?? 0), 0)).join('/'),
+    道の差: `${Math.round((logs.reduce((s, l) => s + l.differ, 0) / logs.reduce((s, l) => s + l.paths, 0)) * 100)}%`,
     候補の近さ: (logs.flatMap((l) => l.near).reduce((a, b, _, all) => a + b / all.length, 0)).toFixed(2),
     '共/反/無': Object.values(kinds).map((k) => Math.round((k / edges) * 100)).join('/'),
   };

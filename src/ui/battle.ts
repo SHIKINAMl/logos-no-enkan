@@ -4,7 +4,7 @@ import type { EndState, FightingState, Omens, PrizeState } from '../game/game.ts
 import { byId, circleImage, element, replay, setAura, sparks } from './dom.ts';
 import type { Engine } from './engine.ts';
 import type { Keepsake } from './keepsake.ts';
-import { EFFECT, KIND, magic, number, showOmen } from './labels.ts';
+import { EFFECT, KIND, NUMERALS, magic, number, showOmen } from './labels.ts';
 import { css, mountCircle } from './svg.ts';
 import { createTimeline, type Timeline } from './timeline.ts';
 import type { CastResult } from './worker.ts';
@@ -43,7 +43,7 @@ export function createBattle(engine: Engine, keep: Keepsake, onFinish: (state: P
 
   function showStatus() {
     const max = BATTLE.hp[state.battle]!;
-    byId('battle-number').textContent = `第${'一二三四五六七八九十'[state.battle]}の魔物／全${BATTLE.hp.length}体`;
+    byId('battle-number').textContent = `第${NUMERALS[state.battle]}の魔物／全${BATTLE.hp.length}体`;
     byId('hp-bar').style.width = `${(state.hp / max) * 100}%`;
     byId('hp-text').textContent = `生命 ${number(state.hp)}／${number(max)}　詠唱はあと${state.castsLeft}回`;
     byId('log').replaceChildren(...state.history.filter((c) => c.battle === state.battle).reverse()

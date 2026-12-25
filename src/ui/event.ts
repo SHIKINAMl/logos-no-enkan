@@ -1,12 +1,12 @@
 // 戦いの合間の画面：決まった儀式で材料の組み合わせを試す → 試した中から1つを迎える
 import { TRIES, describeEvent, sameMaterials } from '../game/events.ts';
-import { handLimitOf, type ChangedState, type EventState, type FightingState } from '../game/game.ts';
+import { handLimitOf, type ChangedState, type EventState, type PathState } from '../game/game.ts';
 import { byId, choices, circleImage, element } from './dom.ts';
 import type { Engine } from './engine.ts';
 import { magic, titled } from './labels.ts';
 
-/** show は、この場面を画面に出す。onDone は、次の戦いへ進むときに呼ばれる */
-export function createEventScene(engine: Engine, show: () => void, onDone: (state: FightingState) => void) {
+/** show は、この場面を画面に出す。onDone は、次の敵が待つ道へ進むときに呼ばれる */
+export function createEventScene(engine: Engine, show: () => void, onDone: (state: PathState) => void) {
   const title = byId('event-title'), text = byId('event-text'), body = byId('event-body'), actions = byId('event-actions');
 
   function render(heading: string | HTMLElement, description: string, content: Node[], buttons: HTMLButtonElement[]) {
@@ -71,7 +71,7 @@ export function createEventScene(engine: Engine, show: () => void, onDone: (stat
   function showBorn(state: ChangedState) {
     const { words, born: { word, power } } = state.trial;
     const row = element('li', '', element('span', 'soft', words.join('と')), element('span', 'arrow', '→'), element('b', 'brush', word), circleImage(engine.wordCircle(word)));
-    render(heading(state.event), `魔力${power}の「${word}」が生まれた。手札は${state.hand.length}個になった。`, [element('ul', 'changes', row)], [onward('次の魔物のもとへ', state, 'go')]);
+    render(heading(state.event), `魔力${power}の「${word}」が生まれた。手札は${state.hand.length}個になった。`, [element('ul', 'changes', row)], [onward('先へ進む', state, 'go')]);
     setTimeout(() => row.classList.add('changed'), 60);
   }
 

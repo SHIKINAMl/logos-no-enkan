@@ -1,8 +1,9 @@
 // ゲームの進行。画面には触らず、「今の状態 + 操作 → 次の状態」だけを決める。
-// 状態はそのままJSONにできる。乱数を使うのは、最初の言葉、敵、奪う候補、儀式の抽選だけ。
+// 状態はそのままJSONにできる。乱数を使うのは、最初の言葉、道に並ぶ敵、奪う候補、儀式の抽選だけ。
 import BATTLE from '../data/battle.json' with { type: 'json' };
 import { affinity, castSpell, effectOf, levelOf, relation, type Card, type Effect, type Kind, type SwingTable } from '../core/spell.ts';
 import { nearestMany, vectorOf, type Words } from '../core/words.ts';
+import { drawPaths, pathOmen, type Systems } from './paths.ts';
 import { TRIES, bornFrom, drawEvent, sameMaterials, type EventId } from './events.ts';
 import { fillFrom, pickOne, shuffled, type RandomState } from './random.ts';
 
@@ -13,7 +14,7 @@ export interface World {
   /** 規則の差し替え。省いたものは data/battle.json の値になる */
   battle?: Partial<BattleRules>;
 }
-export type BattleRules = typeof BATTLE;
+export type BattleRules = Omit<typeof BATTLE, 'enemies'> & { enemies: Systems };
 const rulesOf = (world: World): BattleRules => ({ ...BATTLE, ...world.battle });
 export const handLimitOf = ({ battle }: Pick<World, 'battle'>) => battle?.handLimit ?? BATTLE.handLimit;
 
@@ -25,6 +26,7 @@ export interface Prize { word: string; power: number; source: PrizeSource }
 interface Base extends RandomState { seed: number }
 interface Progress extends Base {
   hand: Card[];
+  /** 戦った順の敵。道を選ぶと、次の敵が加わる */
   enemies: string[];
   /** 何戦目か（0始まり） */
   battle: number;
@@ -39,6 +41,8 @@ interface Progress extends Base {
 export interface Trial { words: string[]; born: Card }
 /** 並んだ言葉 offers から、最初の手札を選ぶ */
 export type ChoosingState = Base & { phase: 'choosing'; offers: string[] };
+/** 戦いの前。並んだ敵 paths から、挑む1体を選ぶ */
+export type PathState = Progress & { phase: 'path'; paths: string[] };
 export type FightingState = Progress & { phase: 'fighting' };
 export type PrizeState = Progress & { phase: 'prize'; prizes: Prize[] };
 /** 戦いの合間。儀式 event で材料を何度か試し、試した中から1つを迎えるか、素通りする */
@@ -46,7 +50,7 @@ export type EventState = Progress & { phase: 'event'; event: EventId; trials: Tr
 /** 儀式で新しい言葉が生まれた直後 */
 export type ChangedState = Progress & { phase: 'changed'; event: EventId; trial: Trial };
 export type EndState = Progress & { phase: 'won' | 'lost' };
-export type GameState = ChoosingState | FightingState | PrizeState | EventState | ChangedState | EndState;
+export type GameState = ChoosingState | PathState | FightingState | PrizeState | EventState | ChangedState | EndState;
 
 function expectPhase<P extends GameState['phase']>(state: GameState, phase: P): asserts state is Extract<GameState, { phase: P }> {
   if (state.phase !== phase) throw new Error(`今はできない操作です（${state.phase}）`);
@@ -82,33 +86,47 @@ export function bondsOf({ words, table }: World, list: string[]): Bonds {
   }))]));
 }
 
-/** 最初の手札を選び、敵を決めて1戦目を始める */
-export function chooseHand(world: World, state: GameState, names: string[]): FightingState {
+/** 最初の手札を選び、1戦目の敵を並べる */
+export function chooseHand(world: World, state: GameState, names: string[]): PathState {
   expectPhase(state, 'choosing');
   const { words, table } = world, rules = rulesOf(world), { size } = rules.startingHand;
   if (names.length !== size || new Set(names).size < size) throw new Error(`最初の言葉は${size}つ選びます`);
   if (!names.every((w) => state.offers.includes(w))) throw new Error('並んでいない言葉です');
   const base: Base = { seed: state.seed, random: state.random };
-  const usable = (list: string[]) => list.filter((w) => words.index.has(w) && !names.includes(w));
-  // はじめは組が1つしか作れないので、1戦目は、その組が効く敵から選ぶ
-  const start = names.slice(0, 2).map((w) => vectorOf(words, w));
-  const beatable = usable(rules.enemies).filter((e) => ['weak', 'good'].includes(effectOf(affinity(start, vectorOf(words, e), table))));
-  const enemies = new Set([pickOne(base, beatable.length ? beatable : usable(rules.enemies))]);
-  fillFrom(base, enemies, rules.hp.length - 1, usable(rules.enemies));
-  const order = [...enemies, pickOne(base, usable(rules.lastEnemies))];
   const hand = names.map((word) => ({ word, power: rules.power.start }));
-  return startBattle(world, { ...base, hand, enemies: order, stolen: [], history: [], lastRite: null }, 0);
+  // はじめは組が1つしか作れないので、1戦目は、その組が効く敵だけを並べる
+  const start = names.slice(0, 2).map((w) => vectorOf(words, w));
+  const beats = (e: string) => ['weak', 'good'].includes(effectOf(affinity(start, vectorOf(words, e), table)));
+  return showPaths(world, { ...base, hand, enemies: [], stolen: [], history: [], lastRite: null }, 0, beats);
 }
 
 type Carried = Pick<Progress, 'seed' | 'random' | 'hand' | 'enemies' | 'stolen' | 'history' | 'lastRite'>;
-function startBattle(world: World, { seed, random, hand, enemies, stolen, history, lastRite }: Carried, battle: number): FightingState {
-  const rules = rulesOf(world);
+/** 次の戦いの敵を並べる。beats は、並べたい敵の条件。合う敵が足りなければ使わない */
+function showPaths(world: World, { seed, random, hand, enemies, stolen, history, lastRite }: Carried, battle: number, beats?: (enemy: string) => boolean): PathState {
+  const rules = rulesOf(world), next: Base = { seed, random };
+  const all = battle === rules.hp.length - 1 ? rules.lastEnemies : Object.values(rules.enemies).flat();
+  // すでに手札にある言葉は、敵として出さない
+  const usable = all.filter((e) => world.words.index.has(e) && !enemies.includes(e) && !hand.some((c) => c.word === e));
+  const beatable = beats ? usable.filter(beats) : usable;
+  const paths = drawPaths(next, rules.enemies, beatable.length >= rules.paths ? beatable : usable, enemies, rules.paths);
   return {
-    phase: 'fighting', seed, random, enemies, stolen, history, lastRite, battle,
+    phase: 'path', paths, ...next, enemies, stolen, history, lastRite, battle,
     hand: hand.map((c) => ({ ...c })),
     hp: rules.hp[battle]!, castsLeft: rules.castsPerBattle,
   };
 }
+
+/** 並んだ敵から1体を選び、戦いを始める */
+export function choosePath(_world: World, state: GameState, index: number): FightingState {
+  expectPhase(state, 'path');
+  const enemy = state.paths[index];
+  if (enemy === undefined) throw new Error('その道はありません');
+  return { ...progressOf(state), enemies: [...state.enemies, enemy], phase: 'fighting' };
+}
+
+/** 道の兆し。並んだ敵ごとに、今の手札全体での通りやすさを段階だけで知らせる */
+export const pathOmensOf = ({ words, table }: World, { hand, paths }: Pick<PathState, 'hand' | 'paths'>): Effect[] =>
+  paths.map((enemy) => pathOmen(words, table, hand, enemy, BATTLE.maxWords));
 
 /** 隣り合う2語の組（順番は問わない）を、今の敵にもう何度ぶつけたか */
 export function timesOf({ history, battle }: Pick<Progress, 'history' | 'battle'>, a: string, b: string): number {
@@ -180,7 +198,7 @@ export function cast(world: World, state: GameState, names: string[]) {
 function settle(world: World, state: FightingState, names: string[]): GameState {
   const enemy = state.enemies[state.battle]!;
   if (state.hp > 0) return state.castsLeft > 0 ? state : { ...state, phase: 'lost' };
-  if (state.battle === state.enemies.length - 1) return { ...state, phase: 'won', stolen: [...state.stolen, enemy] };
+  if (state.battle === rulesOf(world).hp.length - 1) return { ...state, phase: 'won', stolen: [...state.stolen, enemy] };
   const next = { ...state };
   return { ...next, prizes: prizesFor(world, next, enemy, names), random: next.random, phase: 'prize' };
 }
@@ -205,9 +223,9 @@ function prizesFor(world: World, state: FightingState, enemy: string, names: str
     taken.add(word);
     return word;
   };
-  // 奥の敵ほど強く、いつも 本体 > 眷属 > 影 になる
-  const share: Record<PrizeSource, number> = { enemy: 1, kin: W.kin, shadow: W.shadow }, base = W.enemy + W.step * state.battle;
-  const prize = (word: string, source: PrizeSource): Prize => ({ word, source, power: Math.min(W.max, Math.round(base * share[source])) });
+  // 奥の敵ほど強い。3つの候補の力は同じにして、意味だけで選べるようにする
+  const power = Math.min(W.max, W.enemy + W.step * state.battle);
+  const prize = (word: string, source: PrizeSource): Prize => ({ word, source, power });
   const found = [prize(enemy, 'enemy'), prize(related('resonance', P.kin), 'kin'), prize(related('repulsion', P.shadow), 'shadow')];
   return found.filter((p) => !state.hand.some((c) => c.word === p.word));
 }
@@ -255,10 +273,10 @@ export function chooseTrial(world: World, state: GameState, index: number, disca
   return { ...progressOf(state), hand: gain(world, state.hand, trial.born, discard), phase: 'changed', event: state.event, trial };
 }
 
-/** 次の戦いへ進む。何も迎えずに素通りすることもできる */
-export function proceed(world: World, state: GameState): FightingState {
+/** 次の敵が待つ道へ進む。何も迎えずに素通りすることもできる */
+export function proceed(world: World, state: GameState): PathState {
   if (state.phase !== 'changed') expectPhase(state, 'event');
-  return startBattle(world, state, state.battle + 1);
+  return showPaths(world, state, state.battle + 1);
 }
 
 /** 1周で一番強かった呪文 */

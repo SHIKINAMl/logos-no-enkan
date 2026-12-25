@@ -96,9 +96,20 @@ rt { font-size: max(.42em, 10px); letter-spacing: .12em; color: var(--hot); }
 #log { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 4px; font-size: 13px; color: var(--soft); }
 
 /* 奪う、儀式、結果 */
-#prize, #event, #end { padding-top: 5vh; }
-#prize h2, #event h2, #end h2 { font-size: 42px; }
+#path, #prize, #event, #end { padding-top: 5vh; }
+#path h2, #prize h2, #event h2, #end h2 { font-size: 42px; }
 #prize-text { margin-top: 8px; }
+#path-text { margin-top: 8px; max-width: 44em; }
+#path-hand { margin-top: 20px; }
+#paths { display: grid; grid-template-columns: repeat(2, minmax(0, 280px)); gap: 16px; margin-top: 24px; }
+.foe b { color: var(--foe); overflow-wrap: anywhere; }
+.foe svg { filter: drop-shadow(0 0 8px #ff8f7d80); }
+.prize .reach { font-size: 15px; margin-top: 6px; }
+.reach.weak { color: var(--hot); text-shadow: 0 0 8px var(--hot); }
+.reach.good { color: #9fe3c4; }
+#end-deck { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 18px; align-items: center; margin-top: 18px; }
+#deck-crest svg { filter: drop-shadow(0 0 9px #a78bff73); }
+#deck-name { display: block; font-size: 40px; min-height: 46px; overflow-wrap: anywhere; }
 .prizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-top: 24px; }
 .trials { grid-template-columns: repeat(3, minmax(0, 190px)); gap: 12px; margin-top: 12px; }
 .prize { text-align: center; padding: 16px; }

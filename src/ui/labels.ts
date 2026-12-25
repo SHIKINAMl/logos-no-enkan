@@ -18,9 +18,13 @@ export const EFFECT: Record<Effect, { mark: string; comment: string }> = {
   shallow: { mark: '△ 浅い', comment: 'かすめただけ' },
   none: { mark: '× 効かない', comment: '闇に呑まれた' },
 };
+/** 道の兆し。手札全体で、どれくらい通りそうか */
+export const REACH: Record<Effect, string> = { weak: '◎ よく通る', good: '○ 通る', shallow: '△ 通りにくい', none: '× 通らない' };
 export const SOURCE: Record<PrizeSource, string> = { enemy: '魔物の真名', kin: '魔物の眷属', shadow: '魔物と相反する影' };
 /** 言葉の力 */
 export const magic = (power: number) => `魔力${power}`;
+/** 何体目の魔物か */
+export const NUMERALS = '一二三四五六七八九十';
 export const number = (n: number) => Math.round(n).toLocaleString('ja-JP');
 /** 秘儀の名。漢字の名の上に、カタカナの読みを重ねる */
 export function titled({ title, ruby }: { title: string; ruby: string }): HTMLElement {

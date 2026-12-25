@@ -71,12 +71,12 @@ test('倒して1つ、儀式で1つ増え、材料は残る', () => {
   const changed = chooseTrial(world, tried, 1);
   assert.deepEqual(changed.hand, [...state.hand, tried.trials[1].born]);
   const next = proceed(world, JSON.parse(JSON.stringify(changed)));
-  assert.deepEqual([next.phase, next.battle, next.hp, next.hand.length], ['fighting', 1, BATTLE.hp[1], 4]);
+  assert.deepEqual([next.phase, next.battle, next.hp, next.hand.length], ['path', 1, BATTLE.hp[1], 4]);
   assert.ok(!('trial' in next) && !('trials' in next) && !('event' in next));
 });
 test('奪わず、儀式もせずに進める', () => {
   const next = proceed(world, takePrize(world, won(3), null));
-  assert.deepEqual([next.phase, next.hand.length], ['fighting', 3]);
+  assert.deepEqual([next.phase, next.hand.length], ['path', 3]);
 });
 test('手札が上限のときは、1語手放さないと増やせない', () => {
   const full = won(BATTLE.handLimit);

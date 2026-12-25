@@ -13,7 +13,7 @@ const battle = json('../src/data/battle.json');
 const prototype = loadPrototype(words.dim, words.spread);
 
 // ゲームに出る言葉から順に見て、まだ出ていない外形、紋、飾りを持つものを選ぶ
-const pool = [...battle.enemies, ...battle.lastEnemies, ...battle.seeds, ...words.list.slice(100, 5000)].filter((w) => words.index.has(w));
+const pool = [...Object.values(battle.enemies).flat(), ...battle.lastEnemies, ...battle.seeds, ...words.list.slice(100, 5000)].filter((w) => words.index.has(w));
 const TRIMMED = [0, 1, 2, 4, 7];
 const covers = ({ outline, crest, mark, trim, satellite }) => [`外形${outline}`, `紋${crest}`, `頂点${mark}`,
   ...(TRIMMED.includes(outline) ? [`飾り${trim}`] : []), ...(outline === 6 ? [`衛星${satellite}`] : [])];
