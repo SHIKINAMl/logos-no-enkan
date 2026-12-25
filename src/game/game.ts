@@ -142,7 +142,7 @@ export interface Omens {
   alone: Record<string, Effect>;
 }
 /** 手札の兆し。どれも段階だけで、威力や相性の数字と陣は、唱えるまで知らせない */
-export function omensOf({ words, table }: World, state: Pick<Progress, 'hand' | 'enemies' | 'battle' | 'history'>): Omens {
+export function omensOf({ words, table }: World, state: Caster): Omens {
   const { hand } = state, enemy = vectorOf(words, state.enemies[state.battle]!);
   const vectors = hand.map((c) => vectorOf(words, c.word));
   const links = Object.fromEntries(hand.map((a, i) => [a.word, Object.fromEntries(hand.flatMap((b, j) => {
@@ -171,9 +171,10 @@ function grow(hand: Card[], names: string[], effects: Effect[], { grow: rates, m
   return { hand: next, grown };
 }
 
-/** 手札の言葉を並べて唱える。spell は、画面で順に見せるための計算結果 */
-export function cast(world: World, state: GameState, names: string[]) {
-  expectPhase(state, 'fighting');
+/** 呪文を唱える側。敵は enemies[battle] */
+export type Caster = Pick<Progress, 'hand' | 'enemies' | 'battle' | 'history'>;
+/** 手札の言葉を並べて1回唱え、言葉を育てる。勝ち負けは決めない */
+export function utter(world: World, state: Caster, names: string[]) {
   if (names.length < 1 || names.length > BATTLE.maxWords) throw new Error(`唱えられるのは1〜${BATTLE.maxWords}語です`);
   if (new Set(names).size < names.length) throw new Error('同じ言葉は一度しか使えません');
   const cards = names.map((name) => {
@@ -184,14 +185,16 @@ export function cast(world: World, state: GameState, names: string[]) {
   const spell = castSpell(world.words, world.table, cards, vectorOf(world.words, state.enemies[state.battle]!), (a, b) => timesOf(state, a, b));
   const effect = effectOf(spell.affinity), powers = cards.map((c) => c.power);
   const { hand, grown } = grow(state.hand, names, spell.edges.length ? spell.edges.map((e) => e.effect) : [effect], rulesOf(world).power);
-  const after: FightingState = {
-    ...state,
-    hand,
-    hp: Math.max(0, state.hp - spell.damage),
-    castsLeft: state.castsLeft - 1,
-    history: [...state.history, { battle: state.battle, words: [...names], powers, title: spell.title, damage: spell.damage }],
-  };
-  return { spell, effect, powers, grown, state: settle(world, after, names) };
+  const record: CastRecord = { battle: state.battle, words: [...names], powers, title: spell.title, damage: spell.damage };
+  return { spell, effect, powers, grown, hand, record };
+}
+
+/** 今の敵に唱える。spell は、画面で順に見せるための計算結果 */
+export function cast(world: World, state: GameState, names: string[]) {
+  expectPhase(state, 'fighting');
+  const { hand, record, ...result } = utter(world, state, names);
+  const after: FightingState = { ...state, hand, hp: Math.max(0, state.hp - record.damage), castsLeft: state.castsLeft - 1, history: [...state.history, record] };
+  return { ...result, state: settle(world, after, names) };
 }
 
 /** 唱えた後に、戦いが続くか、終わったかを決める */

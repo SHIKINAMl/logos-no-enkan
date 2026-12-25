@@ -1,26 +1,42 @@
 // 戦いの画面。唱えるまでは、威力も関係も陣も見せない
 import BATTLE from '../data/battle.json';
-import type { EndState, FightingState, Omens, PrizeState } from '../game/game.ts';
+import type { CastRecord, Caster, Omens } from '../game/game.ts';
 import { byId, circleImage, element, replay, setAura, sparks } from './dom.ts';
 import type { Engine } from './engine.ts';
 import type { Keepsake } from './keepsake.ts';
-import { EFFECT, KIND, NUMERALS, magic, number, showOmen } from './labels.ts';
+import { EFFECT, KIND, magic, number, showOmen } from './labels.ts';
 import { css, mountCircle } from './svg.ts';
 import { createTimeline, type Timeline } from './timeline.ts';
-import type { CastResult } from './worker.ts';
+import type { Casting } from './worker.ts';
 
-type AfterCast = FightingState | PrizeState | EndState;
+/** 唱える側の、いまの様子。旅の戦いと対戦とで、中身を差し替える */
+export interface Scene {
+  caster: Caster;
+  /** 敵の名前の上に出す文 */
+  heading: string;
+  /** 棒の長さ（0〜1）と、その下の文 */
+  gauge: number;
+  status: string;
+  /** これまでに唱えた呪文の一覧。新しい順 */
+  log: string[];
+  /** もう唱えられないときの、続きのボタンの文と、押したときの動き。唱えられる間は null */
+  finish: { label: string; go: () => void } | null;
+  /** 唱える。画面で見せる結果と、その後の様子を返す。echo は、結果のあとに添える一文 */
+  cast: (names: string[]) => Promise<{ result: Casting; next: Scene; echo?: string }>;
+  /** 威力の大きさ（0〜1）。光の量に使う */
+  impact: (damage: number) => number;
+}
+export const describeCast = (c: CastRecord) => `「${c.title}」${c.words.join('→')}　${number(c.damage)}`;
 
-/** onFinish は、戦いが終わり、続きのボタンが押されたときに呼ばれる */
-export function createBattle(engine: Engine, keep: Keepsake, onFinish: (state: PrizeState | EndState) => void) {
+export function createBattle(engine: Engine, keep: Keepsake) {
   const castButton = byId<HTMLButtonElement>('cast'), circle = byId<SVGSVGElement>('circle');
   const chant = byId('chant'), edges = byId('edges'), affinity = byId('affinity'), title = byId('title'), damage = byId('damage'), growth = byId('growth'), keepButton = byId<HTMLButtonElement>('keep');
-  let state: AfterCast, selected: string[] = [], timeline: Timeline | null = null;
+  let scene: Scene, selected: string[] = [], timeline: Timeline | null = null;
   let omens: Omens = { links: {}, alone: {} };
 
   /** 前の呪文の結果を片づけ、まだ何も描かれていない陣に戻す */
   function clearResult() {
-    for (const e of [chant, edges, affinity, title, damage, growth]) e.replaceChildren();
+    for (const e of [chant, edges, affinity, title, damage, growth, byId('echo')]) e.replaceChildren();
     keepButton.hidden = true;
     const draw = (tag: string, values: Record<string, string | number>) => {
       const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -42,16 +58,14 @@ export function createBattle(engine: Engine, keep: Keepsake, onFinish: (state: P
   }
 
   function showStatus() {
-    const max = BATTLE.hp[state.battle]!;
-    byId('battle-number').textContent = `第${NUMERALS[state.battle]}の魔物／全${BATTLE.hp.length}体`;
-    byId('hp-bar').style.width = `${(state.hp / max) * 100}%`;
-    byId('hp-text').textContent = `生命 ${number(state.hp)}／${number(max)}　詠唱はあと${state.castsLeft}回`;
-    byId('log').replaceChildren(...state.history.filter((c) => c.battle === state.battle).reverse()
-      .map((c) => element('li', '', `「${c.title}」${c.words.join('→')}　${number(c.damage)}`)));
+    byId('battle-number').textContent = scene.heading;
+    byId('hp-bar').style.width = `${scene.gauge * 100}%`;
+    byId('hp-text').textContent = scene.status;
+    byId('log').replaceChildren(...scene.log.map((line) => element('li', '', line)));
   }
 
   function showHand() {
-    const fighting = state.phase === 'fighting';
+    const fighting = !scene.finish;
     byId('order').replaceChildren(...selected.flatMap((word, i) => {
       const omen = omens.links[selected[i - 1]!]?.[word];
       return i ? [element('span', omen?.kind, ' → '), word] : [word];
@@ -64,9 +78,9 @@ export function createBattle(engine: Engine, keep: Keepsake, onFinish: (state: P
       : selected.slice(1).map((word, i) => ({ label: `${selected[i]}＋${word}`, ...omens.links[selected[i]!]?.[word] }));
     byId('strikes').replaceChildren(...strikes.flatMap(({ label, effect, times }) =>
       effect ? [element('span', '', `${label} `, element('b', effect, EFFECT[effect].mark), times ? `（${times + 1}度目）` : '')] : []));
-    castButton.textContent = state.phase === 'prize' ? 'ロゴスを奪う' : !fighting ? '旅の結末へ' : selected.length ? '唱える' : `ロゴスを選ぶ（${BATTLE.maxWords}つまで）`;
+    castButton.textContent = scene.finish ? scene.finish.label : selected.length ? '唱える' : `ロゴスを選ぶ（${BATTLE.maxWords}つまで）`;
     castButton.disabled = fighting && !selected.length;
-    byId('hand').replaceChildren(...state.hand.map(({ word, power }) => {
+    byId('hand').replaceChildren(...scene.caster.hand.map(({ word, power }) => {
       const at = selected.indexOf(word);
       const omen = at < 0 ? foreseen?.[word] : undefined, effect = omen?.effect;
       const mark = element('i', 'omen');
@@ -90,13 +104,13 @@ export function createBattle(engine: Engine, keep: Keepsake, onFinish: (state: P
   function foresee() {
     omens = { links: {}, alone: {} };
     showHand();
-    if (state.phase !== 'fighting') return;
-    const now = state;
-    engine.omens(now).then((found) => { if (state === now) { omens = found; showHand(); } }, console.error);
+    if (scene.finish) return;
+    const now = scene;
+    engine.omens(now.caster).then((found) => { if (scene === now) { omens = found; showHand(); } }, console.error);
   }
 
   /** 結果を順に見せる：中心 → 辺ごとに外の輪 → 外形と名前 → 相性 → 威力 */
-  async function reveal({ spell, grown, circle: drawing }: CastResult, names: string[], { wait }: Timeline) {
+  async function reveal({ spell, grown, circle: drawing }: Casting, names: string[], { wait }: Timeline) {
     byId('stage').classList.remove('empty');
     const view = mountCircle(circle, drawing);
     circle.setAttribute('aria-label', '描かれていく魔法陣');
@@ -118,7 +132,7 @@ export function createBattle(engine: Engine, keep: Keepsake, onFinish: (state: P
     await wait(1000);
     affinity.textContent = `魔物への効き目 ×${spell.affinity.toFixed(1)}　${EFFECT[spell.effect].comment}`;
     await wait(800);
-    sparks.volley(circle, byId('enemy-circle'), Math.min(1, spell.damage / BATTLE.hp[state.battle]!));
+    sparks.volley(circle, byId('enemy-circle'), Math.min(1, scene.impact(spell.damage)));
     await wait(520);
     damage.textContent = number(spell.damage);
     sparks.burst(byId('enemy-circle'));
@@ -134,9 +148,10 @@ export function createBattle(engine: Engine, keep: Keepsake, onFinish: (state: P
     castButton.textContent = '詠唱を急ぐ';
     if (innerWidth < 800) scrollTo({ top: 0, behavior: 'smooth' });
     try {
-      const result = await engine.cast(state, names);
+      const { result, next, echo } = await scene.cast(names);
       await reveal(result, names, now);
-      state = result.state as AfterCast;
+      if (echo) byId('echo').textContent = echo;
+      scene = next;
       selected = [];
       keepButton.hidden = false;
     } catch (error) {
@@ -149,18 +164,18 @@ export function createBattle(engine: Engine, keep: Keepsake, onFinish: (state: P
     foresee();
   }
 
-  keepButton.onclick = () => void keep(state.history.at(-1)!, state.enemies[state.battle]!);
+  keepButton.onclick = () => void keep(scene.caster.history.at(-1)!, scene.caster.enemies[scene.caster.battle]!);
   castButton.onclick = () => {
     if (timeline) timeline.hurry();
-    else if (state.phase !== 'fighting') onFinish(state);
+    else if (scene.finish) scene.finish.go();
     else if (selected.length) void cast();
   };
 
   return {
-    start(next: FightingState) {
-      state = next;
+    start(next: Scene) {
+      scene = next;
       selected = [];
-      const enemy = next.enemies[next.battle]!;
+      const enemy = next.caster.enemies[next.caster.battle]!;
       byId('enemy-name').textContent = enemy;
       byId('enemy-circle').replaceChildren(circleImage(engine.wordCircle(enemy)));
       clearResult();

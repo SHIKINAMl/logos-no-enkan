@@ -4,6 +4,7 @@ import HIDDEN from '../data/hidden_words.json' with { type: 'json' };
 
 /** ゲームに出さない言葉の番号。tools/make_hidden_words.mjs で作る */
 const hidden = new Set<number>(HIDDEN);
+export const isHidden = (index: number) => hidden.has(index);
 
 export type Vector = Float32Array;
 export type VocabFile = { words: string; dim: number; vec: string }[];

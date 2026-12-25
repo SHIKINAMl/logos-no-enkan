@@ -16,7 +16,8 @@ export function startEngine(onProgress: (bytes: number) => void): Promise<Engine
   const engine = {
     newGame: call('newGame'), bonds: call('bonds'), chooseHand: call('chooseHand'), takePrize: call('takePrize'),
     tryEvent: call('tryEvent'), chooseTrial: call('chooseTrial'), proceed: call('proceed'),
-    choosePath: call('choosePath'), pathOmens: call('pathOmens'), deckName: call('deckName'),
+    choosePath: call('choosePath'), pathOmens: call('pathOmens'), openDeck: call('openDeck'), encodeDeck: call('encodeDeck'), decodeDeck: call('decodeDeck'),
+    rivals: call('rivals'), startDuel: call('startDuel'), castDuel: call('castDuel'),
     omens: call('omens'), cast: call('cast'), wordCircle: call('wordCircle'), recall: call('recall'),
   } satisfies Record<keyof Operations, unknown> as Engine; // 登録漏れは、ここで型エラーになる
 

@@ -17,6 +17,7 @@
   <p id="status" class="soft" aria-live="polite">ロゴスを呼び集めています</p>
   <div id="offers"></div>
   <button id="depart" class="go" hidden>旅立つ</button>
+  <p><button id="to-arena" hidden>デッキで対戦する</button></p>
 </section>
 
 <section id="path" hidden>
@@ -24,6 +25,28 @@
   <p id="path-text" class="soft"></p>
   <div id="paths"></div>
   <p id="path-hand" class="soft"></p>
+</section>
+
+<section id="arena" hidden>
+  <h2 id="arena-title" tabindex="-1">デッキの対戦</h2>
+  <p class="soft">すべての魔物を退けたデッキで、ほかのデッキと競います。相手のデッキの真名を魔物とみなして、お互いに4回ずつ唱え、威力の合計が大きい方の勝ちです。相手のデッキは自動で唱えます。</p>
+  <div id="arena-mine"></div>
+  <h3>相手を選ぶ</h3>
+  <div id="rivals" class="prizes"></div>
+  <form id="code-form">
+    <label for="code">デッキコードの相手と戦う</label>
+    <input id="code" autocomplete="off" spellcheck="false" maxlength="80">
+    <button>挑む</button>
+  </form>
+  <p id="arena-message" aria-live="polite"></p>
+  <div class="actions"><button id="leave-arena">旅の始まりへ戻る</button></div>
+</section>
+
+<section id="verdict" hidden>
+  <h2 id="verdict-title" tabindex="-1"></h2>
+  <div id="verdict-sides"></div>
+  <ol id="verdict-rounds"></ol>
+  <div class="actions"><button id="rematch" class="go">もう一度戦う</button><button id="to-rivals">相手を選び直す</button></div>
 </section>
 
 <section id="fight" hidden>
@@ -45,6 +68,7 @@
       <p id="damage" class="brush"></p>
       <p id="affinity"></p>
       <p id="growth"></p>
+      <p id="echo"></p>
       <button id="keep" hidden>この呪文を残す</button>
     </div>
   </div>
@@ -76,6 +100,7 @@
   <div id="end-deck" hidden>
     <div id="deck-crest"></div>
     <p><span class="soft">手札のすべてが溶け合い、デッキの真名が定まった</span><b id="deck-name" class="brush"></b></p>
+    <div id="deck-save"><p id="deck-message" aria-live="polite"></p><button id="save-deck">このデッキを残す</button> <button id="end-arena">デッキで対戦する</button></div>
   </div>
   <p id="end-best"></p>
   <div id="end-circle"></div>

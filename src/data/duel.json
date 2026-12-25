@@ -1,0 +1,14 @@
+{
+  "casts": 4,
+  "deck": { "min": 2 },
+  "rival": {
+    "tries": 100,
+    "bond": [30, 70, 87, 97],
+    "effect": { "weak": 2.55, "good": 1.75, "shallow": 1.05, "none": 0.5 }
+  },
+  "rivals": [
+    { "rank": "見習い", "hand": [{"word": "官吏", "power": 227}, {"word": "盗賊", "power": 296}, {"word": "狼", "power": 240}, {"word": "剣士", "power": 336}, {"word": "火山", "power": 167}, {"word": "振動", "power": 249}, {"word": "軍人", "power": 301}, {"word": "周波", "power": 301}] },
+    { "rank": "旅人", "hand": [{"word": "舞踏", "power": 194}, {"word": "騎士", "power": 250}, {"word": "迷宮", "power": 319}, {"word": "狂気", "power": 170}, {"word": "夢幻", "power": 400}, {"word": "勢い", "power": 194}, {"word": "勇者", "power": 341}, {"word": "傭兵", "power": 297}] },
+    { "rank": "達人", "hand": [{"word": "王女", "power": 403}, {"word": "呪い", "power": 206}, {"word": "暴君", "power": 218}, {"word": "邪悪", "power": 294}, {"word": "迷宮", "power": 206}, {"word": "王妃", "power": 285}, {"word": "王家", "power": 448}, {"word": "かつお", "power": 347}] }
+  ]
+}

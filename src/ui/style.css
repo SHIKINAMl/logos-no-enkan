@@ -96,8 +96,8 @@ rt { font-size: max(.42em, 10px); letter-spacing: .12em; color: var(--hot); }
 #log { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 4px; font-size: 13px; color: var(--soft); }
 
 /* 奪う、儀式、結果 */
-#path, #prize, #event, #end { padding-top: 5vh; }
-#path h2, #prize h2, #event h2, #end h2 { font-size: 42px; }
+#path, #prize, #event, #end, #arena, #verdict { padding-top: 5vh; }
+#path h2, #arena h2, #verdict h2, #prize h2, #event h2, #end h2 { font-size: 42px; }
 #prize-text { margin-top: 8px; }
 #path-text { margin-top: 8px; max-width: 44em; }
 #path-hand { margin-top: 20px; }
@@ -109,6 +109,27 @@ rt { font-size: max(.42em, 10px); letter-spacing: .12em; color: var(--hot); }
 .reach.good { color: #9fe3c4; }
 #end-deck { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 18px; align-items: center; margin-top: 18px; }
 #deck-crest svg { filter: drop-shadow(0 0 9px #a78bff73); }
+#deck-save { grid-column: 1 / -1; }
+#deck-save button { margin-top: 8px; }
+#echo { font-size: 15px; color: var(--foe); min-height: 22px; overflow-wrap: anywhere; }
+#to-arena { margin-top: 14px; }
+#arena h3 { margin: 28px 0 0; font-weight: 400; }
+#arena > .soft { margin-top: 8px; max-width: 44em; }
+#arena .prizes { grid-template-columns: repeat(auto-fit, minmax(150px, 240px)); margin-top: 12px; }
+.deck { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; align-items: center; margin-top: 18px; }
+.deck .brush { display: block; font-size: 34px; overflow-wrap: anywhere; }
+.deck svg { filter: drop-shadow(0 0 9px #a78bff73); }
+.deck button { margin-top: 8px; }
+#code-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 24px; }
+#code-form label { width: 100%; font-size: 14px; color: var(--soft); }
+#code { font: 16px/1.4 monospace; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 2px; min-height: 44px; padding: 6px 12px; flex: 1 1 200px; max-width: 520px; }
+#arena-message { min-height: 26px; margin-top: 8px; color: var(--foe); }
+#verdict-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 16px; margin-top: 24px; text-align: center; }
+#verdict-sides svg { max-width: 180px; margin: auto; }
+#verdict-sides .brush { display: block; font-size: 30px; overflow-wrap: anywhere; }
+#verdict-sides strong { display: block; font-size: 26px; color: var(--soft); }
+#verdict-sides .ahead strong { color: var(--hot); }
+#verdict-rounds { padding-left: 1.4em; margin: 20px 0 0; display: grid; gap: 8px; font-size: 14px; }
 #deck-name { display: block; font-size: 40px; min-height: 46px; overflow-wrap: anywhere; }
 .prizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-top: 24px; }
 .trials { grid-template-columns: repeat(3, minmax(0, 190px)); gap: 12px; margin-top: 12px; }

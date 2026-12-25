@@ -1,16 +1,18 @@
-// ゲームの画面。6つの場面（始まり、道、戦い、奪う、イベント、結果）を切り替える
+// ゲームの画面。場面（始まり、道、戦い、奪う、イベント、結果、対戦の相手選び、対戦の結果）を切り替える
 import BATTLE from '../data/battle.json';
-import { handLimitOf, strongestCast, type EndState, type PathState, type PrizeState } from '../game/game.ts';
+import { handLimitOf, strongestCast, type EndState, type FightingState, type PathState, type PrizeState } from '../game/game.ts';
 import { systemOf } from '../game/paths.ts';
-import { createBattle } from './battle.ts';
+import { createArena } from './arena.ts';
+import { createBattle, describeCast, type Scene } from './battle.ts';
 import { byId, choices, circleImage, element, setAura, sparks } from './dom.ts';
 import { startEngine } from './engine.ts';
 import { createEventScene } from './event.ts';
 import { createKeepsake } from './keepsake.ts';
+import { loadDeck, saveDeck } from './storage.ts';
 import { mountCircle } from './svg.ts';
 import { NUMERALS, KIND, OMEN, REACH, SOURCE, magic, number, showOmen } from './labels.ts';
 
-const SCENES = ['start', 'path', 'fight', 'prize', 'event', 'end'] as const;
+const SCENES = ['start', 'path', 'fight', 'prize', 'event', 'end', 'arena', 'verdict'] as const;
 const status = byId('status');
 /** 始まりの画面に浮かべる陣の言葉。ゆっくり回すので、外形が丸いものにする */
 const TITLE_WORD = '魔法';
@@ -35,7 +37,28 @@ async function main() {
   const engine = await startEngine((bytes) => { status.textContent = `ロゴスを呼び集めています（${(bytes / 1e6).toFixed(1)}MB）`; });
   mountCircle(byId<SVGSVGElement>('emblem'), await engine.wordCircle(TITLE_WORD));
   const keep = createKeepsake(engine);
-  const battle = createBattle(engine, keep, (state) => (state.phase === 'prize' ? showPrizes(state) : showEnd(state)));
+  /** 始まりの画面に、まだ旅立っていないロゴスが並んでいるか */
+  let waiting = false;
+  const battle = createBattle(engine, keep);
+  const arena = createArena(engine, battle, show);
+  byId<HTMLButtonElement>('leave-arena').onclick = () => { if (waiting) show('start'); else void begin(randomSeed()); };
+  for (const id of ['to-arena', 'end-arena']) byId<HTMLButtonElement>(id).onclick = () => void arena.open();
+
+  /** 旅の戦いを、戦いの画面に渡す形にする */
+  function sceneOf(state: FightingState | PrizeState | EndState): Scene {
+    const max = BATTLE.hp[state.battle]!;
+    return {
+      caster: state, gauge: state.hp / max, impact: (damage) => damage / max,
+      heading: `第${NUMERALS[state.battle]}の魔物／全${BATTLE.hp.length}体`,
+      status: `生命 ${number(state.hp)}／${number(max)}　詠唱はあと${state.castsLeft}回`,
+      log: state.history.filter((c) => c.battle === state.battle).reverse().map(describeCast),
+      finish: state.phase === 'fighting' ? null : state.phase === 'prize' ? { label: 'ロゴスを奪う', go: () => showPrizes(state) } : { label: '旅の結末へ', go: () => showEnd(state) },
+      async cast(names) {
+        const { state: next, ...result } = await engine.cast(state, names);
+        return { result, next: sceneOf(next as FightingState | PrizeState | EndState) };
+      },
+    };
+  }
 
   const event = createEventScene(engine, () => show('event'), (state) => void showPaths(state));
 
@@ -66,9 +89,10 @@ async function main() {
       status.textContent = pair ? `「${selected.join('」と「')}」は${KIND[pair.kind]}${OMEN[pair.kind].repeat(pair.level)}。${pair.level ? 'この2つで旅立ちますか' : '結びつきが弱く、はじめの魔物にも苦しみそうです'}`
         : selected.length ? 'もう1つ選んでください。札の印は、いま選んだロゴスとの相性です。' : '漂うロゴスから、旅に連れていく2つを選んでください。';
     }
-    choices([depart], async () => showPaths(await engine.chooseHand(state, selected)));
+    choices([depart], async () => { await showPaths(await engine.chooseHand(state, selected)); waiting = false; });
     byId('offers').replaceChildren(...cards.map((c) => c.card));
-    depart.hidden = false;
+    waiting = true;
+    depart.hidden = byId('to-arena').hidden = false;
     update();
     show('start');
   }
@@ -80,7 +104,7 @@ async function main() {
     byId('path-text').textContent = `挑む魔物を1体選んでください。印は、いまの手札でどれくらい通りそうかの兆しです。退けると、その魔物にちなんだロゴスを奪えます。（第${NUMERALS[state.battle]}の魔物／全${BATTLE.hp.length}体）`;
     const cards = state.paths.map((enemy, i) => element('button', 'prize foe', circleImage(engine.wordCircle(enemy)), element('b', 'brush', enemy),
       element('span', '', systemOf(BATTLE.enemies, enemy) ?? '旅の終わり'), element('span', `reach ${omens[i]}`, REACH[omens[i]!])));
-    byId('paths').replaceChildren(...choices(cards, async (i) => { battle.start(await engine.choosePath(state, i)); show('fight'); }));
+    byId('paths').replaceChildren(...choices(cards, async (i) => { battle.start(sceneOf(await engine.choosePath(state, i))); show('fight'); }));
     byId('path-hand').textContent = `手札：${state.hand.map((c) => `${c.word}（${c.power}）`).join('、')}`;
     show('path');
   }
@@ -117,6 +141,24 @@ async function main() {
     show('prize');
   }
 
+  /** デッキに名前を付けて見せる。残しているデッキがなければそのまま残し、あれば入れ替えるかを選ばせる */
+  async function nameDeck({ hand }: EndState) {
+    const message = byId('deck-message'), save = byId<HTMLButtonElement>('save-deck');
+    byId('deck-name').textContent = message.textContent = '';
+    save.hidden = true;
+    const [deck, old] = await Promise.all([engine.openDeck(hand), loadDeck(engine)]);
+    byId('deck-name').textContent = deck.name;
+    byId('deck-crest').replaceChildren(circleImage(engine.wordCircle(deck.name)));
+    const store = () => {
+      const saved = saveDeck(deck);
+      message.textContent = saved ? 'このデッキをブラウザに残しました。対戦で使えます。' : 'このブラウザには、デッキを残せませんでした。';
+      save.hidden = saved;
+    };
+    save.onclick = store;
+    if (!old) store();
+    else { save.hidden = false; message.textContent = `いまは「${old.name}」のデッキを残しています。残せるのは1つだけで、このデッキを残すと入れ替わります。`; }
+  }
+
   function showEnd(state: EndState) {
     const best = strongestCast(state.history)!;
     byId('end-title').textContent = state.phase === 'won' ? 'すべての魔物を退けた' : `「${state.enemies[state.battle]}」に呑まれた`;
@@ -125,12 +167,7 @@ async function main() {
     // すべて退けたら、手札全体の意味から、デッキに名前が付く
     const won = state.phase === 'won';
     byId('end-deck').hidden = !won;
-    if (won) {
-      const name = engine.deckName(state.hand);
-      byId('deck-crest').replaceChildren(circleImage(name.then((word) => engine.wordCircle(word))));
-      byId('deck-name').textContent = '';
-      name.then((word) => { byId('deck-name').textContent = word; }, console.error);
-    }
+    if (won) void nameDeck(state).catch(console.error);
     byId('end-circle').replaceChildren(circleImage(engine.recall(best.words, best.powers).then((r) => r.circle)));
     byId<HTMLButtonElement>('end-keep').onclick = () => void keep(best, state.enemies[best.battle]!);
     byId('end-stolen').textContent = state.stolen.length ? `奪ったロゴス：${state.stolen.join('、')}` : '';
