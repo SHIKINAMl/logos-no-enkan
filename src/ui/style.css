@@ -67,6 +67,7 @@ rt { font-size: max(.42em, 10px); letter-spacing: .12em; color: var(--hot); }
 #damage { font-size: 58px; line-height: 1.1; color: var(--hot); text-shadow: 0 0 26px #ffd36e8c; }
 :is(#title, #damage):not(:empty) { animation: rise .5s ease-out; }
 #affinity { font-size: 14px; }
+#growth { font-size: 14px; color: var(--hot); min-height: 22px; }
 #order { min-height: 30px; font-size: 20px; margin-bottom: 6px; }
 #hand, .word-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 /* 札の四隅に、金の飾りを付ける */

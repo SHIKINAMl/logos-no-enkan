@@ -1,6 +1,5 @@
 // 戦いの画面。唱えるまでは、威力も関係も陣も見せない
 import BATTLE from '../data/battle.json';
-import { linkWord } from '../core/spell.ts';
 import type { EndState, FightingState, Omens, PrizeState } from '../game/game.ts';
 import { byId, circleImage, element, replay, setAura, sparks } from './dom.ts';
 import type { Engine } from './engine.ts';
@@ -14,13 +13,13 @@ type AfterCast = FightingState | PrizeState | EndState;
 /** onFinish は、戦いが終わり、続きのボタンが押されたときに呼ばれる */
 export function createBattle(engine: Engine, onFinish: (state: PrizeState | EndState) => void) {
   const castButton = byId<HTMLButtonElement>('cast'), circle = byId<SVGSVGElement>('circle');
-  const chant = byId('chant'), edges = byId('edges'), affinity = byId('affinity'), title = byId('title'), damage = byId('damage');
+  const chant = byId('chant'), edges = byId('edges'), affinity = byId('affinity'), title = byId('title'), damage = byId('damage'), growth = byId('growth');
   let state: AfterCast, selected: string[] = [], timeline: Timeline | null = null;
   let omens: Omens = { links: {}, alone: {} };
 
   /** 前の呪文の結果を片づけ、まだ何も描かれていない陣に戻す */
   function clearResult() {
-    for (const e of [chant, edges, affinity, title, damage]) e.replaceChildren();
+    for (const e of [chant, edges, affinity, title, damage, growth]) e.replaceChildren();
     const draw = (tag: string, values: Record<string, string | number>) => {
       const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
       for (const [k, v] of Object.entries(values)) e.setAttribute(k, String(v));
@@ -95,7 +94,7 @@ export function createBattle(engine: Engine, onFinish: (state: PrizeState | EndS
   }
 
   /** 結果を順に見せる：中心 → 辺ごとに外の輪 → 外形と名前 → 相性 → 威力 */
-  async function reveal({ spell, circle: drawing }: CastResult, names: string[], { wait }: Timeline) {
+  async function reveal({ spell, grown, circle: drawing }: CastResult, names: string[], { wait }: Timeline) {
     byId('stage').classList.remove('empty');
     const view = mountCircle(circle, drawing);
     circle.setAttribute('aria-label', '描かれていく魔法陣');
@@ -103,10 +102,11 @@ export function createBattle(engine: Engine, onFinish: (state: PrizeState | EndS
     setAura(css(drawing.palette.main));
     chant.replaceChildren(names.join(' → '));
     await wait(600);
-    chant.replaceChildren(spell.associated[0]!);
+    chant.replaceChildren(spell.chant.opening);
     for (const [i, edge] of spell.edges.entries()) {
       view.show(i + 1);
-      chant.append(element('span', edge.kind, linkWord(edge, i)), spell.associated[i + 1]!);
+      const { word, link, end } = spell.chant.clauses[i]!;
+      chant.append(word, element('span', edge.kind, link), end);
       edges.append(element('span', edge.kind, `${names[i]}と${names[i + 1]}：${KIND[edge.kind]} ${number(edge.power)} `, element('b', edge.effect, `×${edge.rate.toFixed(1)}`)));
       await wait(950);
     }
@@ -121,6 +121,7 @@ export function createBattle(engine: Engine, onFinish: (state: PrizeState | EndS
     damage.textContent = number(spell.damage);
     sparks.burst(byId('enemy-circle'));
     replay(byId('enemy-circle'), 'struck');
+    if (grown.length) growth.textContent = `魔力が育った：${grown.map((g) => `${g.word} ${g.from}→${g.to}`).join('、')}`;
   }
 
   async function cast() {

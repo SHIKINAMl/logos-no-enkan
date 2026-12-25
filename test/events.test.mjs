@@ -50,10 +50,9 @@ test('どの儀式も、手札にない言葉を生み、同じ入力なら同�
     assert.ok(describeEvent(event).name && describeEvent(event).text);
   }
 });
-test('生まれた言葉は材料の力を受け継いで強くなり、もとの力より低くはならない', () => {
-  const at = (...powers) => inheritedPower(words, '竜', powers.map((power) => ({ word: '城', power })));
+test('生まれた言葉は、材料の力の平均より強くなる', () => {
+  const at = (...powers) => inheritedPower(powers.map((power) => ({ word: '城', power })));
   assert.equal(at(100, 200), Math.round(150 * EVENTS.inherit.rate));
-  assert.equal(at(1, 1), powerOf(words, '竜'));
   assert.equal(at(5000, 5000), EVENTS.inherit.max);
 });
 test('儀式は1つに決まる。材料が足りないものと、直前と同じものは出ない', () => {

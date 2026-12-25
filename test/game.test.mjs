@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createWords, dot, vectorOf } from '../src/core/words.ts';
-import { levelOf, linkWord, relation } from '../src/core/spell.ts';
+import { createWords, dot, powerOf, vectorOf } from '../src/core/words.ts';
+import { effectOf, levelOf, relation } from '../src/core/spell.ts';
 import { bondsOf, cast, chooseHand, newGame, omensOf, proceed, strongestCast, takePrize } from '../src/game/game.ts';
 
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
@@ -13,14 +13,7 @@ const BATTLE = json('../src/data/battle.json');
 const prototype = { ...world, words: { ...words, magic: words.magic.map(() => 0) }, battle: json('./prototype_battle.json') };
 const golden = json('./game_golden.json');
 
-/** 試作の陣の名：一番強い辺の2語を、つなぎの言葉で結ぶ。名付けは変えたので、連想の計算だけを照合する */
-const oldTitle = ({ edges, associated }) => {
-  if (!edges.length) return associated[0];
-  const i = edges.reduce((best, e, k) => (e.swing > edges[best].swing ? k : best), 0);
-  return associated[i] + linkWord(edges[i], 0) + associated[i + 1];
-};
 const PHASE = { fight: 'fighting', prize: 'prize', win: 'won', lose: 'lost' };
-const SOURCE = { 敵そのもの: 'enemy', 敵と呪文のあいだ: 'between', 呪文が生んだ言葉: 'born' };
 /** 種 seed で、並んだ順に2語を選んで始める */
 const begin = (seed) => { const s = newGame(world, seed); return chooseHand(world, s, s.offers.slice(0, 2)); };
 /** 途中で変えられていないかを確かめるため、奥まで凍らせる */
@@ -30,7 +23,8 @@ for (const g of golden) test(`種${g.seed}：試作と同じ進み方をする`,
   // 始め方は試作から変えたので、試作の手札と敵から始める
   const offers = g.packs[g.pack], size = offers.length;
   const first = chooseHand({ ...prototype, battle: { ...prototype.battle, startingHand: { size } } }, { phase: 'choosing', seed: g.seed, random: g.seed, offers }, offers);
-  let state = freeze({ ...first, enemies: g.enemies });
+  // 力の決め方も試作から変えたので、試作の力で始める
+  let state = freeze({ ...first, hand: offers.map((word) => ({ word, power: powerOf(words, word) })), enemies: g.enemies });
   for (const s of g.steps) {
     assert.equal(state.battle, s.battle);
     // 相性の決め方は試作から変えたので、敵が倒れるかどうかだけを試作に合わせる
@@ -38,11 +32,11 @@ for (const g of golden) test(`種${g.seed}：試作と同じ進み方をする`,
     if (s.hp) result.state.hp = s.hp;
     // 保存して読み直しても続けられることも、同時に確かめる
     state = freeze(JSON.parse(JSON.stringify(result.state)));
-    assert.equal(oldTitle(result.spell), s.title);
     assert.deepEqual([state.hp, state.castsLeft, state.phase], [s.hp, s.castsLeft, PHASE[s.phase]]);
     if (!s.prizes) continue;
-    assert.deepEqual(state.prizes, s.prizes.map(([word, power, why]) => ({ word, power, source: SOURCE[why] })));
-    state = freeze(proceed(prototype, freeze(takePrize(prototype, state, s.take))));
+    // 奪う候補の選び方も試作から変えたので、試作の候補に差し替えて続ける
+    const prizes = s.prizes.map(([word, power]) => ({ word, power, source: 'enemy' }));
+    state = freeze(proceed(prototype, freeze(takePrize(prototype, { ...state, prizes }, s.take))));
     assert.ok(!('prizes' in state) && !('trials' in state));
   }
   assert.deepEqual(state.hand.map((c) => [c.word, c.power]), g.hand);
@@ -141,4 +135,45 @@ test('兆しは、唱えたときの関係と効き目と同じで、数字は�
 test('敵と最初の言葉は、すべて語彙にある', () => {
   const missing = [...BATTLE.enemies, ...BATTLE.lastEnemies, ...BATTLE.seeds].filter((w) => !words.index.has(w));
   assert.deepEqual(missing, []);
+});
+
+test('奪う候補は、敵と、敵に共鳴する言葉と、敵に反発する言葉。唱えた言葉ととても近いものは出ない', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const start = begin(seed), names = start.hand.map((c) => c.word), enemy = start.enemies[0], foe = vectorOf(words, enemy);
+    const { state } = cast(world, { ...start, hp: 1 }, names);
+    assert.deepEqual(cast(world, { ...start, hp: 1 }, names).state, state, '同じ状態からは同じ候補');
+    assert.deepEqual(state.prizes.map((p) => p.source), ['enemy', 'kin', 'shadow']);
+    const [self, kin, shadow] = state.prizes, to = (w) => relation(foe, vectorOf(words, w), world.table);
+    assert.equal(self.word, enemy);
+    assert.ok(self.power > kin.power && kin.power > shadow.power);
+    assert.equal(to(kin.word).kind, 'resonance');
+    assert.equal(to(shadow.word).kind, 'repulsion');
+    for (const { word } of [kin, shadow]) for (const w of names) {
+      const r = relation(vectorOf(words, w), vectorOf(words, word), world.table);
+      assert.ok(r.kind !== 'resonance' || levelOf(r) < 3, `${w}と${word}`);
+    }
+  }
+});
+
+test('奪う言葉は、奥の敵ほど強い', () => {
+  const start = begin(3), names = start.hand.map((c) => c.word);
+  const power = (battle) => cast(world, { ...start, battle, hp: 1 }, names).state.prizes.at(-1).power;
+  assert.ok(power(0) < power(4) && power(4) < power(8));
+});
+test('敵に効いた組の言葉だけが育ち、唱えた威力には、育つ前の力を使う', () => {
+  const start = begin(1), rates = BATTLE.power.grow, seen = new Set();
+  const hand = ['森', '海', '星', '夜', '台所'].map((word) => ({ word, power: 100 })), names = ['森', '海', '星', '夜'];
+  for (const enemy of BATTLE.enemies) {
+    const { spell, grown, powers, state } = cast(world, freeze({ ...start, hand, enemies: start.enemies.map(() => enemy), hp: 1e9 }), names);
+    assert.deepEqual(powers, [100, 100, 100, 100]);
+    names.forEach((word, i) => {
+      const effects = [spell.edges[i - 1], spell.edges[i]].filter(Boolean).map((e) => effectOf(e.rate));
+      const rate = effects.includes('weak') ? rates.weak : effects.includes('good') ? rates.good : 0;
+      assert.equal(state.hand[i].power, Math.round(100 * (1 + rate)));
+      assert.equal(grown.some((g) => g.word === word), rate > 0);
+      seen.add(rate);
+    });
+    assert.equal(state.hand[4].power, 100);
+  }
+  assert.equal(seen.size, 3);
 });

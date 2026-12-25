@@ -18,7 +18,7 @@ export const EFFECT: Record<Effect, { mark: string; comment: string }> = {
   shallow: { mark: '△ 浅い', comment: 'かすめただけ' },
   none: { mark: '× 効かない', comment: '闇に呑まれた' },
 };
-export const SOURCE: Record<PrizeSource, string> = { enemy: '魔物の真名', between: '魔物と呪文のはざま', born: '呪文から生まれたロゴス' };
+export const SOURCE: Record<PrizeSource, string> = { enemy: '魔物の真名', kin: '魔物の眷属', shadow: '魔物と相反する影' };
 /** 言葉の力 */
 export const magic = (power: number) => `魔力${power}`;
 export const number = (n: number) => Math.round(n).toLocaleString('ja-JP');

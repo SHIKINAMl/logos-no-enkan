@@ -26,7 +26,7 @@ test('名前には、唱えた言葉と同じ字を使わない', () => {
 test('名前に使う言葉の一覧は、今の語彙と合い、病気や惨事や薬物や性の言葉を含まない', () => {
   const directions = TITLES.avoid.directions.map((d) => normalize(sum(d.map((w) => vectorOf(words, w)))));
   const usable = new Set(POOL.kanji.index.map((i) => words.list[i]));
-  for (const w of ['アクメ', '悶絶', 'コレラ', 'サリン', 'ヘロイン']) assert.ok(words.index.has(w) && !usable.has(w) && !words.nameable.includes(words.index.get(w)), w);
+  for (const w of ['アクメ', '悶絶', 'コレラ', 'サリン', 'ヘロイン']) assert.ok(words.index.has(w) && !usable.has(w), w);
   const { index, common } = POOL.kanji;
   assert.equal(index.length, common.length);
   for (const i of index) {

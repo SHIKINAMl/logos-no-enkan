@@ -2,7 +2,7 @@
   "candidateTop": 26000,
   "angle": 60,
   "tries": 3,
-  "inherit": { "rate": 1.4, "max": 999 },
+  "inherit": { "rate": 1.2, "max": 999 },
   "rites": {
     "blend": { "name": "融合の秘儀", "ruby": "フュージョン", "ordered": false, "text": "2つのロゴスが溶け合い、そのはざまに新しいロゴスが生まれる。", "roles": ["1つ目", "2つ目"] },
     "subtract": { "name": "浄化の秘儀", "ruby": "ピュリファイ", "ordered": true, "text": "1つのロゴスから、もう1つの意味を取り除く。残った意味が、新しいロゴスになる。", "roles": ["清めるロゴス", "取り除く意味"] },

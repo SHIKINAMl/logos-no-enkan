@@ -27,6 +27,8 @@ export const PLAYERS = {
   '人なみ・共鳴だけ狙う': { noise: 30, sees: 'tier', only: 'resonance', events: 'random' },
   '人なみ・反発だけ狙う': { noise: 30, sees: 'tier', only: 'repulsion', events: 'random' },
   '人なみ・儀式は素通り': { noise: 30, sees: 'tier', events: 'skip' },
+  // 奪う候補から、手札と一番強く共鳴するものを選び続ける。これが飛び抜けて勝つなら、似た言葉を集めやすすぎる
+  '人なみ・似たものを集める': { noise: 30, sees: 'tier', tries: 100, events: 'random', collects: 'near' },
   // 言葉の意味を見ずに、力の強い順に並べ、力の強い順に材料にする。これで勝てるなら、力が強すぎる
   力だけ見る: { powerOnly: true, events: 'strong' },
   '人なみ・強い順に材料': { noise: 30, sees: 'tier', tries: 100, events: 'strong' },
@@ -91,20 +93,31 @@ function playEvent(world, state, player, r, log) {
   return proceed(world, chooseTrial(world, state, best, state.hand.length >= handLimitOf(world) ? weakest(state.hand) : null));
 }
 
+/** 手札の言葉との共鳴の段階（0〜3）の平均。either なら反発も数える */
+function closeness({ words, table }, hand, word, either = false) {
+  const v = vectorOf(words, word), others = hand.filter((c) => c.word !== word);
+  return others.reduce((sum, c) => { const e = relation(v, vectorOf(words, c.word), table); return sum + (either || e.kind === 'resonance' ? levelOf(e) : 0); }, 0) / others.length;
+}
+
 export function playOnce(world, player, seed) {
   const r = { random: seed * 7919 };
-  const log = { won: false, battle: 0, casts: BATTLE.hp.map(() => 0), damage: BATTLE.hp.map(() => []), size: [], first: [], kinds: { resonance: 0, repulsion: 0, unrelated: 0 }, events: {} };
+  const log = { won: false, battle: 0, casts: BATTLE.hp.map(() => 0), damage: BATTLE.hp.map(() => []), size: [], first: [], top: [], mean: [], kinds: { resonance: 0, repulsion: 0, unrelated: 0 }, events: {}, near: [] };
   let state = begin(world, newGame(world, seed), player, r);
   while (state.phase === 'fighting') {
     const { spell, state: next } = cast(world, state, chooseSpell(world, state, player, r));
-    if (!log.casts[state.battle]) { log.size[state.battle] = state.hand.length; log.first[state.battle] = spell.damage; }
+    if (!log.casts[state.battle]) { log.size[state.battle] = state.hand.length; log.first[state.battle] = spell.damage; const p = state.hand.map((c) => c.power); log.top[state.battle] = Math.max(...p); log.mean[state.battle] = Math.round(p.reduce((a, b) => a + b) / p.length); }
     log.casts[state.battle]++;
     log.damage[state.battle].push(spell.damage);
     for (const e of spell.edges) log.kinds[e.kind]++;
     log.battle = state.battle;
     state = next;
     if (state.phase !== 'prize') continue;
-    const best = state.prizes.reduce((a, p, i, all) => (p.power > all[a].power ? i : a), 0);
+    const near = state.prizes.map((p) => closeness(world, state.hand, p.word));
+    near.forEach((x) => log.near.push(x));
+    const value = player.collects === 'near' ? near : player.powerOnly || player.blind || player.events === 'strong' ? state.prizes.map((p) => p.power)
+      // 人は、魔力だけでなく、手札との結びつき（共鳴でも反発でも）も見て選ぶ
+      : state.prizes.map((p) => p.power * (1 + closeness(world, state.hand, p.word, true)));
+    const best = value.reduce((a, x, i) => (x > value[a] ? i : a), 0);
     const event = takePrize(world, state, best, state.hand.length >= handLimitOf(world) ? weakest(state.hand) : null);
     state = playEvent(world, event, player, r, log);
   }
@@ -129,6 +142,9 @@ export function summarize(name, logs) {
     平均詠唱: reached.map((ls, b) => (ls.reduce((s, l) => s + l.casts[b], 0) / ls.length || 0).toFixed(1)).join('/'),
     '1回目の威力': reached.map((ls, b) => median(ls.map((l) => l.first[b]))).join('/'),
     手札: reached.map((ls, b) => median(ls.map((l) => l.size[b]))).join('/'),
+    魔力の平均: reached.map((ls, b) => median(ls.map((l) => l.mean[b]))).join('/'),
+    最強の魔力: reached.map((ls, b) => median(ls.map((l) => l.top[b]))).join('/'),
+    候補の近さ: (logs.flatMap((l) => l.near).reduce((a, b, _, all) => a + b / all.length, 0)).toFixed(2),
     '共/反/無': Object.values(kinds).map((k) => Math.round((k / edges) * 100)).join('/'),
   };
 }

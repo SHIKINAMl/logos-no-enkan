@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createWords, vectorOf, powerOf } from '../src/core/words.ts';
-import { castSpell, affinity, swing } from '../src/core/spell.ts';
+import { castSpell, chantOf, chantText, affinity, swing } from '../src/core/spell.ts';
 import RULES from '../src/data/rules.json' with { type: 'json' };
 
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
@@ -17,7 +17,7 @@ for (const g of json('./golden.json')) {
     assert.deepEqual(r.edges.map((e) => [e.kind, e.power]), g.edges.map((e) => [e.kind, e.power]));
     r.edges.forEach((e, i) => assert.ok(Math.abs(e.rate - g.edges[i].rate) < 1e-3));
     assert.equal(r.damage, g.damage);
-    assert.equal(r.chant, g.chant);
+    assert.equal(chantText(r.chant), g.chant);
     assert.equal(r.title, g.title);
   });
 }
@@ -43,4 +43,12 @@ test('一度ぶつけた組だけ、相性が半分になる', () => {
   const enemy = vectorOf(words, '竜'), first = castSpell(words, table, cards, enemy);
   const again = castSpell(words, table, cards, enemy, (a, b) => (a === '剣' && b === '炎' ? 1 : 0));
   assert.deepEqual(again.edges.map((e) => e.rate), first.edges.map((e, i) => (i ? e.rate : e.rate / 2)));
+});
+test('詠唱は、選んだ言葉への呼びかけで始まり、最後だけ命じる形で締める', () => {
+  const R = (swing) => ({ kind: 'resonance', swing }), P = (swing) => ({ kind: 'repulsion', swing }), U = { kind: 'unrelated', swing: 10 };
+  const say = (names, edges) => chantText(chantOf(names, edges));
+  assert.equal(say(['惨劇', '沈黙', '悪夢', '幽霊'], [R(99), R(99), R(99)]), '惨劇よ、沈黙に溶け、悪夢と一つになり、幽霊に満ちよ。');
+  assert.equal(say(['光', '闇'], [P(85)]), '光よ、闇を裂け。');
+  assert.equal(say(['炎', '机', '氷'], [U, P(60)]), '炎よ、机をよぎり、氷を拒め。');
+  assert.equal(say(['竜'], []), '竜よ、目覚めよ。');
 });

@@ -19,9 +19,9 @@ function createOperations(world: World) {
     omens: (state: FightingState) => omensOf(world, state),
     /** 唱えた結果と、その陣 */
     cast(state: GameState, names: string[]) {
-      const { spell, effect, powers, state: next } = cast(world, state, names);
-      const { edges, associated, title, affinity, damage } = spell;
-      return { state: next, spell: { edges, associated, title, affinity, damage, effect }, circle: spellCircle(spell.vectors, edges, words.spread, powers) };
+      const { spell, effect, powers, grown, state: next } = cast(world, state, names);
+      const { edges, chant, title, affinity, damage } = spell;
+      return { state: next, grown, spell: { edges, chant, title, affinity, damage, effect }, circle: spellCircle(spell.vectors, edges, words.spread, powers) };
     },
     wordCircle: (word: string) => wordCircle(vectorOf(words, word), words.spread),
     /** 一度唱えた呪文の陣を、もう一度作る */

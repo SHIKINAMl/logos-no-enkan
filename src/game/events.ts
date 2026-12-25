@@ -1,7 +1,7 @@
 // 戦いの合間の儀式。手札の言葉を材料に、新しい言葉を1つ生む。材料は手札に残る。文と数値は data/events.json
 import EVENTS from '../data/events.json' with { type: 'json' };
 import { analogy, blend, cross, invert, rotate, subtract } from '../core/transform.ts';
-import { nearestMany, normalize, powerOf, vectorOf, type Vector, type Words } from '../core/words.ts';
+import { nearestMany, normalize, vectorOf, type Vector, type Words } from '../core/words.ts';
 import type { Card } from '../core/spell.ts';
 import { pickOne, type RandomState } from './random.ts';
 
@@ -35,10 +35,10 @@ function direction(event: EventId, [a, b, c]: Vector[]): Vector {
   }
 }
 
-/** 生まれた言葉は、材料の力の平均を受け継いで強くなる。もとの言葉の力より低くはならない */
-export function inheritedPower(words: Words, word: string, materials: Card[]): number {
+/** 生まれた言葉は、材料の力の平均を受け継いで強くなる */
+export function inheritedPower(materials: Card[]): number {
   const { rate, max } = EVENTS.inherit, average = materials.reduce((s, c) => s + c.power, 0) / materials.length;
-  return Math.min(max, Math.max(powerOf(words, word), Math.round(average * rate)));
+  return Math.min(max, Math.round(average * rate));
 }
 
 /** 材料から生まれる言葉。計算の結果に一番近い、手札にない言葉になる */
@@ -54,5 +54,5 @@ export function bornFrom(words: Words, hand: Card[], { event, words: names }: Ev
   const v = direction(event, names.map((w) => vectorOf(words, w)));
   const owned = new Set(hand.map((c) => words.index.get(c.word)));
   const word = nearestMany(words, normalize(v) ?? v, 1, (i) => i < EVENTS.candidateTop && !owned.has(i))[0]!;
-  return { word, power: inheritedPower(words, word, materials) };
+  return { word, power: inheritedPower(materials) };
 }

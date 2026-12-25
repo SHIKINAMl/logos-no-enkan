@@ -2,7 +2,7 @@
 import RULES from '../data/rules.json' with { type: 'json' };
 import LINKS from '../data/links.json' with { type: 'json' };
 import { titleOf } from './title.ts';
-import { vectorOf, dot, normalize, nearest, sum, type Vector, type Words } from './words.ts';
+import { vectorOf, dot, normalize, sum, type Vector, type Words } from './words.ts';
 
 export type Kind = 'resonance' | 'repulsion' | 'unrelated';
 /** 振り切りの換算表 tab.json（正負それぞれ41分位） */
@@ -49,7 +49,22 @@ export function effectOf(rate: number): Effect {
 /** 関係の強さの段階。無関係は0、共鳴と反発は1〜3 */
 export const levelOf = ({ kind, swing }: Pick<Relation, 'kind' | 'swing'>) =>
   kind === 'unrelated' ? 0 : swing >= RULES.extremeAt ? 3 : swing >= RULES.strongAt ? 2 : 1;
-export const linkWord = (edge: Relation, position: number): string => LINKS[edge.kind][Math.max(0, levelOf(edge) - 1)]![position % 3]!;
+/** 詠唱の1節。word は呼びかける相手の次の言葉、link は関係を表すつなぎ、end は区切り */
+export interface Clause { word: string; link: string; end: string }
+/**
+ * 詠唱：はじめの言葉へ呼びかけ、続く言葉との関係を順に命じる。選んだ言葉をそのまま使う。
+ * 例：惨劇よ、沈黙に溶け、悪夢と一つになり、幽霊に満ちよ。
+ */
+export function chantOf(names: string[], edges: Pick<Relation, 'kind' | 'swing'>[]): { opening: string; clauses: Clause[] } {
+  if (!edges.length) return { opening: `${names[0]}よ、${LINKS.alone}。`, clauses: [] };
+  const clauses = edges.map((edge, i) => {
+    const last = i === edges.length - 1, [flowing, order] = LINKS[edge.kind][Math.max(0, levelOf(edge) - 1)]![i % 3]!;
+    return { word: names[i + 1]!, link: (last ? order : flowing)!, end: last ? '。' : '、' };
+  });
+  return { opening: `${names[0]}よ、`, clauses };
+}
+
+export const chantText = ({ opening, clauses }: ReturnType<typeof chantOf>): string => opening + clauses.map((c) => c.word + c.link + c.end).join('');
 
 /**
  * 呪文を組み立てる。cards は1〜4枚で、唱える順。enemy は敵の単位ベクトル。
@@ -65,32 +80,12 @@ export function castSpell(words: Words, table: SwingTable, cards: Card[], enemy:
   });
   const base = edges.length ? edges.reduce((s, e) => s + e.power, 0) : cards[0]!.power;
   const damage = Math.round(edges.length ? edges.reduce((s, e) => s + e.power * e.rate, 0) : base * affinity([vectors[0]!], enemy, table));
+  const chant = chantOf(names, edges);
   return {
-    vectors, edges, base, damage,
+    vectors, edges, base, damage, chant,
     /** 呪文全体の相性。辺の相性を、威力の重みで平均したもの */
     affinity: base ? damage / base : 0,
-    ...nameSpell(words, names, vectors, edges),
     title: titleOf(words, names, vectors, edges.map((e) => e.kind),
       vectors.length > 2 && relation(vectors.at(-1)!, vectors[0]!, table).kind === 'resonance'),
-  };
-}
-
-/** 詠唱 */
-export function nameSpell(words: Words, names: string[], vectors: Vector[], edges: Relation[]) {
-  const associated: string[] = [];
-  vectors.forEach((v, i) => {
-    const neighbor = vectors[i < vectors.length - 1 ? i + 1 : i - 1];
-    const edge = edges[Math.min(i, edges.length - 1)];
-    const g = !edge || edge.kind === 'unrelated' ? 0 : edge.kind === 'resonance' ? RULES.associate : -RULES.associate;
-    // 魔法の向きも足して、名前が日常の言葉に寄りすぎないようにする
-    const target = v.map((x, j) => x + (neighbor ? g * neighbor[j]! : 0) + RULES.magic.tilt * words.magic[j]!);
-    const used = new Set([...names, ...associated].join('')); // 同じ字を含む言葉は避ける
-    const found = nearest(words, target, words.nameable, (w) => ![...w].some((c) => used.has(c)));
-    if (!found) throw new Error('連想できる言葉が残っていない');
-    associated.push(found.word);
-  });
-  return {
-    associated,
-    chant: associated.map((w, i) => (i ? linkWord(edges[i - 1]!, i - 1) : '') + w).join(''),
   };
 }

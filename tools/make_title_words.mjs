@@ -1,6 +1,6 @@
 // 陣の名に使う言葉を選び、src/data/title_words.json に書き出す。語彙や rules.json の magic、titles.json を変えたら作り直す。
 // common は「ありふれ度」：魔法らしい言葉のうち、その言葉に近い30語との近さの平均（千分率）。
-// 病気、惨事、薬物、性の向きに近い言葉は、名前にも詠唱にも出さない。
+// 病気、惨事、薬物、性の向きに近い言葉は、名前に出さない。
 // 実行: node tools/make_title_words.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createWords, dot, normalize, sum, vectorOf } from '../src/core/words.ts';
@@ -20,6 +20,6 @@ function pool(pattern) {
   });
   return { index: kept.map((c) => c.index), common };
 }
-const out = { kanji: pool(/^[一-龥]{2}$/), avoid: dropped.map((c) => c.index) };
+const out = { kanji: pool(/^[一-龥]{2}$/) };
 writeFileSync(url('../src/data/title_words.json'), JSON.stringify(out));
 console.log(`漢字${out.kanji.index.length}語。外した${dropped.length}語（境目に近い順）：`, dropped.sort((a, b) => nearness[a.index] - nearness[b.index]).map((c) => c.word).join(' '));

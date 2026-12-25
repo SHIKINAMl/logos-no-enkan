@@ -1,5 +1,5 @@
 // 陣の描画を確かめるための開発用ページ。ゲーム本体ではない
-import { castSpell } from '../core/spell.ts';
+import { castSpell, chantText } from '../core/spell.ts';
 import { powerOf, vectorOf } from '../core/words.ts';
 import { spellCircle, wordCircle } from '../circle/compose.ts';
 import battle from '../data/battle.json';
@@ -35,7 +35,7 @@ async function main() {
     const spell = castSpell(words, table, cards, vectorOf(words, battle.lastEnemies[0]!));
     const view = mountCircle(circle, spellCircle(spell.vectors, spell.edges, words.spread, cards.map((c) => c.power)));
     for (let step = 0; step <= view.lastStep; step++) { view.show(step); await wait(600); }
-    chant.textContent = spell.chant;
+    chant.textContent = chantText(spell.chant);
     title.textContent = `「${spell.title}」`;
     button.disabled = false;
   });
