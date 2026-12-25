@@ -11,6 +11,8 @@
 > 「惨劇よ、沈黙に溶け、悪夢と一つになり、幽霊に満ちよ。」
 > **静寂と恐怖の円環**
 
+**遊ぶ**：https://shikinaml.github.io/logos-no-enkan/
+
 開発中です。数値や言葉は変わります。
 
 ## 動かす
@@ -144,7 +146,7 @@ npm run prototype             # 最初の試作（Python が必要）
 npm run lab                   # 実験ページ（Python が必要）
 ```
 
-`dist/` は、GitHub Pages のように、サイトの下の階層に置いても動きます。
+`main` に送ると、テストを通してから GitHub Pages に公開します（`.github/workflows/pages.yml`）。
 
 ## データの出典
 
