@@ -1,5 +1,9 @@
 // 単語ベクトルの読み込みと近傍検索
 import RULES from '../data/rules.json' with { type: 'json' };
+import HIDDEN from '../data/hidden_words.json' with { type: 'json' };
+
+/** ゲームに出さない言葉の番号。tools/make_hidden_words.mjs で作る */
+const hidden = new Set<number>(HIDDEN);
 
 export type Vector = Float32Array;
 export type VocabFile = { words: string; dim: number; vec: string }[];
@@ -35,7 +39,6 @@ export function createWords(vocab: VocabFile, power: PowerFile): Words {
   }
   for (let j = 0; j < dim; j++) spread[j] = Math.sqrt(spread[j]! / list.length);
   const index = new Map(list.map((w, i) => [w, i]));
-  // 名付けに使う候補：頻度の高い言葉のうち、漢字だけの短いもの
   const words: Words = { list, index, dim, q, norms, spread, power: power[0]!.pow, magic: new Float32Array(dim) };
   words.magic = normalize(sum(RULES.magic.words.map((w) => vectorOf(words, w))))!;
   return words;
@@ -75,11 +78,11 @@ export function sum(vectors: Vector[]): Vector {
   return total;
 }
 
-/** v に近い言葉を、近い順に count 個。accept(番号) で除外できる */
+/** v に近い言葉を、近い順に count 個。accept(番号) で除外できる。ゲームに出さない言葉は、いつも除く */
 export function nearestMany(words: Words, v: ArrayLike<number>, count: number, accept: (index: number) => boolean): string[] {
   const scored: [score: number, index: number][] = [];
   for (let i = 0; i < words.list.length; i++) {
-    if (!accept(i)) continue;
+    if (hidden.has(i) || !accept(i)) continue;
     let c = 0;
     for (let j = 0; j < words.dim; j++) c += v[j]! * words.q[i * words.dim + j]!;
     scored.push([c / words.norms[i]!, i]);

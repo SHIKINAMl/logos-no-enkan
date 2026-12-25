@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build --base=./",
     "check": "tsc",
     "test": "node --test",
     "prototype": "python -m http.server 8000 --directory prototype",

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createWords, dot, powerOf, vectorOf } from '../src/core/words.ts';
+import { createWords, dot, nearestMany, powerOf, vectorOf } from '../src/core/words.ts';
 import { effectOf, levelOf, relation } from '../src/core/spell.ts';
 import { bondsOf, cast, chooseHand, newGame, omensOf, proceed, strongestCast, takePrize } from '../src/game/game.ts';
 
@@ -176,4 +176,12 @@ test('敵に効いた組の言葉だけが育ち、唱えた威力には、育�
     assert.equal(state.hand[4].power, 100);
   }
   assert.equal(seen.size, 3);
+});
+
+test('出さないと決めた言葉は、最初の候補にも、奪う候補にも、儀式にも出ない', () => {
+  const HIDDEN = JSON.parse(readFileSync(new URL('../src/data/hidden_words.json', import.meta.url), 'utf8')).map((i) => words.list[i]);
+  assert.ok(HIDDEN.includes('癩病') && HIDDEN.includes('コカイン'));
+  for (const w of [...BATTLE.enemies, ...BATTLE.lastEnemies, ...BATTLE.seeds]) assert.ok(!HIDDEN.includes(w), w);
+  const near = HIDDEN.slice(0, 40).flatMap((w) => nearestMany(words, vectorOf(words, w), 5, () => true));
+  assert.ok(near.every((w) => !HIDDEN.includes(w)));
 });
