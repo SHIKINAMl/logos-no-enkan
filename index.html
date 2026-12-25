@@ -38,6 +38,7 @@
       <p id="damage" class="brush"></p>
       <p id="affinity"></p>
       <p id="growth"></p>
+      <button id="keep" hidden>この呪文を残す</button>
     </div>
   </div>
   <div id="panel">
@@ -67,11 +68,23 @@
   <h2 id="end-title" tabindex="-1"></h2>
   <p id="end-best"></p>
   <div id="end-circle"></div>
+  <button id="end-keep">この呪文を残す</button>
   <p id="end-hand"></p>
   <p id="end-stolen"></p>
   <p id="end-seed" class="soft"></p>
   <button id="again" class="go">ふたたび旅へ</button>
 </section>
+
+<dialog id="keepsake" aria-label="呪文の画像">
+  <div id="keepsake-view"></div>
+  <p id="keepsake-message" class="soft" aria-live="polite"></p>
+  <div class="actions">
+    <button id="keepsake-share">共有する</button>
+    <button id="keepsake-save">画像を保存</button>
+    <button id="keepsake-copy">画像をコピー</button>
+    <button id="keepsake-close">閉じる</button>
+  </div>
+</dialog>
 
 <details>
   <summary>魔法の原理を読む</summary>

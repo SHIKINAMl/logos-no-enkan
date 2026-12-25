@@ -1,6 +1,6 @@
 // 単語ベクトルを持ち、重い計算をまとめて引き受ける Web Worker。
 // 画面の側は engine.ts を通して呼ぶ。
-import { relation } from '../core/spell.ts';
+import { chantOf, relation } from '../core/spell.ts';
 import { vectorOf } from '../core/words.ts';
 import { spellCircle, wordCircle } from '../circle/compose.ts';
 import { bondsOf, cast, chooseHand, chooseTrial, newGame, omensOf, proceed, takePrize, tryEvent, type FightingState, type GameState, type World } from '../game/game.ts';
@@ -24,10 +24,10 @@ function createOperations(world: World) {
       return { state: next, grown, spell: { edges, chant, title, affinity, damage, effect }, circle: spellCircle(spell.vectors, edges, words.spread, powers) };
     },
     wordCircle: (word: string) => wordCircle(vectorOf(words, word), words.spread),
-    /** 一度唱えた呪文の陣を、もう一度作る */
-    spellCircle(names: string[], powers: number[]) {
-      const vectors = names.map((w) => vectorOf(words, w));
-      return spellCircle(vectors, vectors.slice(1).map((v, i) => relation(vectors[i]!, v, table)), words.spread, powers);
+    /** 一度唱えた呪文の陣と詠唱を、もう一度作る */
+    recall(names: string[], powers: number[]) {
+      const vectors = names.map((w) => vectorOf(words, w)), edges = vectors.slice(1).map((v, i) => relation(vectors[i]!, v, table));
+      return { circle: spellCircle(vectors, edges, words.spread, powers), chant: chantOf(names, edges), kinds: edges.map((e) => e.kind) };
     },
   };
 }

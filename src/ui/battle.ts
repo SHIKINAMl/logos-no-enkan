@@ -3,6 +3,7 @@ import BATTLE from '../data/battle.json';
 import type { EndState, FightingState, Omens, PrizeState } from '../game/game.ts';
 import { byId, circleImage, element, replay, setAura, sparks } from './dom.ts';
 import type { Engine } from './engine.ts';
+import type { Keepsake } from './keepsake.ts';
 import { EFFECT, KIND, magic, number, showOmen } from './labels.ts';
 import { css, mountCircle } from './svg.ts';
 import { createTimeline, type Timeline } from './timeline.ts';
@@ -11,15 +12,16 @@ import type { CastResult } from './worker.ts';
 type AfterCast = FightingState | PrizeState | EndState;
 
 /** onFinish は、戦いが終わり、続きのボタンが押されたときに呼ばれる */
-export function createBattle(engine: Engine, onFinish: (state: PrizeState | EndState) => void) {
+export function createBattle(engine: Engine, keep: Keepsake, onFinish: (state: PrizeState | EndState) => void) {
   const castButton = byId<HTMLButtonElement>('cast'), circle = byId<SVGSVGElement>('circle');
-  const chant = byId('chant'), edges = byId('edges'), affinity = byId('affinity'), title = byId('title'), damage = byId('damage'), growth = byId('growth');
+  const chant = byId('chant'), edges = byId('edges'), affinity = byId('affinity'), title = byId('title'), damage = byId('damage'), growth = byId('growth'), keepButton = byId<HTMLButtonElement>('keep');
   let state: AfterCast, selected: string[] = [], timeline: Timeline | null = null;
   let omens: Omens = { links: {}, alone: {} };
 
   /** 前の呪文の結果を片づけ、まだ何も描かれていない陣に戻す */
   function clearResult() {
     for (const e of [chant, edges, affinity, title, damage, growth]) e.replaceChildren();
+    keepButton.hidden = true;
     const draw = (tag: string, values: Record<string, string | number>) => {
       const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
       for (const [k, v] of Object.entries(values)) e.setAttribute(k, String(v));
@@ -136,6 +138,7 @@ export function createBattle(engine: Engine, onFinish: (state: PrizeState | EndS
       await reveal(result, names, now);
       state = result.state as AfterCast;
       selected = [];
+      keepButton.hidden = false;
     } catch (error) {
       console.error(error);
       byId('stage').classList.remove('empty');
@@ -146,6 +149,7 @@ export function createBattle(engine: Engine, onFinish: (state: PrizeState | EndS
     foresee();
   }
 
+  keepButton.onclick = () => void keep(state.history.at(-1)!, state.enemies[state.battle]!);
   castButton.onclick = () => {
     if (timeline) timeline.hurry();
     else if (state.phase !== 'fighting') onFinish(state);

@@ -5,6 +5,7 @@ import { createBattle } from './battle.ts';
 import { byId, choices, circleImage, element, setAura, sparks } from './dom.ts';
 import { startEngine } from './engine.ts';
 import { createEventScene } from './event.ts';
+import { createKeepsake } from './keepsake.ts';
 import { mountCircle } from './svg.ts';
 import { KIND, OMEN, SOURCE, magic, number, showOmen } from './labels.ts';
 
@@ -32,7 +33,8 @@ const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_
 async function main() {
   const engine = await startEngine((bytes) => { status.textContent = `ロゴスを呼び集めています（${(bytes / 1e6).toFixed(1)}MB）`; });
   mountCircle(byId<SVGSVGElement>('emblem'), await engine.wordCircle(TITLE_WORD));
-  const battle = createBattle(engine, (state) => (state.phase === 'prize' ? showPrizes(state) : showEnd(state)));
+  const keep = createKeepsake(engine);
+  const battle = createBattle(engine, keep, (state) => (state.phase === 'prize' ? showPrizes(state) : showEnd(state)));
 
   const event = createEventScene(engine, () => show('event'), (state) => { battle.start(state); show('fight'); });
 
@@ -107,7 +109,8 @@ async function main() {
     byId('end-title').textContent = state.phase === 'won' ? 'すべての魔物を退けた' : `「${state.enemies[state.battle]}」に呑まれた`;
     byId('end-best').textContent = `もっとも強く輝いた呪文は「${best.title}」（${best.words.join('→')}）、${number(best.damage)}。`;
     byId('end-hand').textContent = `2つで始まった手札は、${state.hand.length}個に育った：${state.hand.map((c) => `${c.word}（${c.power}）`).join('、')}`;
-    byId('end-circle').replaceChildren(circleImage(engine.spellCircle(best.words, best.powers)));
+    byId('end-circle').replaceChildren(circleImage(engine.recall(best.words, best.powers).then((r) => r.circle)));
+    byId<HTMLButtonElement>('end-keep').onclick = () => void keep(best, state.enemies[best.battle]!);
     byId('end-stolen').textContent = state.stolen.length ? `奪ったロゴス：${state.stolen.join('、')}` : '';
     byId('end-seed').textContent = `星図の番号：${state.seed}`;
     show('end');

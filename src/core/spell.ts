@@ -51,11 +51,12 @@ export const levelOf = ({ kind, swing }: Pick<Relation, 'kind' | 'swing'>) =>
   kind === 'unrelated' ? 0 : swing >= RULES.extremeAt ? 3 : swing >= RULES.strongAt ? 2 : 1;
 /** 詠唱の1節。word は呼びかける相手の次の言葉、link は関係を表すつなぎ、end は区切り */
 export interface Clause { word: string; link: string; end: string }
+export interface Chant { opening: string; clauses: Clause[] }
 /**
  * 詠唱：はじめの言葉へ呼びかけ、続く言葉との関係を順に命じる。選んだ言葉をそのまま使う。
  * 例：惨劇よ、沈黙に溶け、悪夢と一つになり、幽霊に満ちよ。
  */
-export function chantOf(names: string[], edges: Pick<Relation, 'kind' | 'swing'>[]): { opening: string; clauses: Clause[] } {
+export function chantOf(names: string[], edges: Pick<Relation, 'kind' | 'swing'>[]): Chant {
   if (!edges.length) return { opening: `${names[0]}よ、${LINKS.alone}。`, clauses: [] };
   const clauses = edges.map((edge, i) => {
     const last = i === edges.length - 1, [flowing, order] = LINKS[edge.kind][Math.max(0, levelOf(edge) - 1)]![i % 3]!;
@@ -64,7 +65,7 @@ export function chantOf(names: string[], edges: Pick<Relation, 'kind' | 'swing'>
   return { opening: `${names[0]}よ、`, clauses };
 }
 
-export const chantText = ({ opening, clauses }: ReturnType<typeof chantOf>): string => opening + clauses.map((c) => c.word + c.link + c.end).join('');
+export const chantText = ({ opening, clauses }: Chant): string => opening + clauses.map((c) => c.word + c.link + c.end).join('');
 
 /**
  * 呪文を組み立てる。cards は1〜4枚で、唱える順。enemy は敵の単位ベクトル。
