@@ -1,0 +1,12 @@
+{
+  "relatedAt": 60,
+  "strongAt": 80,
+  "extremeAt": 95,
+  "powerDivisor": 10,
+  "affinity": { "min": 0.4, "max": 3, "curve": 2, "worn": 0.5 },
+  "effectAt": { "weak": 2.2, "good": 1.4, "shallow": 0.75 },
+  "associate": 0.55,
+  "magic": { "words": ["魔法", "呪文", "精霊", "神秘", "幻", "星", "月", "闇", "光", "竜", "祈り", "魂"], "tilt": 0.4 },
+  "nameableTop": 26000,
+  "nameableMaxLength": 3
+}

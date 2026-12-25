@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ロゴスの円環</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<link rel="stylesheet" href="/src/ui/style.css">
+</head>
+<body data-scene="start">
+<canvas id="sparks" aria-hidden="true"></canvas>
+<main>
+<section id="start">
+  <svg id="emblem" viewBox="0 0 400 400" aria-hidden="true"></svg>
+  <h1 tabindex="-1">ロゴスの円環</h1>
+  <p id="rules">言葉には魔力が宿ります。手札のロゴスを4つまで結び、<b>並べる順番</b>を考えて唱えてください。隣り合うロゴスの意味が、とても近い（共鳴）か正反対（反発）なら呪文は強く、無関係なら弱くなります。1つ選ぶと、次に結ぶロゴスの兆しが札に浮かびます。❀は共鳴、▲は反発で、数が多いほど強く結びつきます。隣り合う2つが結ばれると新しい意味が生まれ、魔物にぶつかります。その意味が、魔物ととても近いか正反対なら深く効きます。札の右下の印（◎○△×）が効き目です。同じ組は、2度目から効きにくくなります。旅は、自分で選んだ2つのロゴスから始まります。魔物を退けて奪い、秘儀で材料の組み合わせを試して新しいロゴスを生み、手札を育ててください。待ち受ける魔物は10体、詠唱は1体につき4回までです。</p>
+  <p id="status" class="soft" aria-live="polite">ロゴスを呼び集めています</p>
+  <div id="offers"></div>
+  <button id="depart" class="go" hidden>旅立つ</button>
+</section>
+
+<section id="fight" hidden>
+  <div id="enemy">
+    <div id="enemy-circle"></div>
+    <div>
+      <p id="battle-number" class="soft"></p>
+      <h2 id="enemy-name" tabindex="-1"></h2>
+      <div class="bar"><div id="hp-bar"></div></div>
+      <p id="hp-text" class="soft"></p>
+    </div>
+  </div>
+  <div id="stage">
+    <svg id="circle" viewBox="0 0 400 400" role="img" aria-label="魔法陣"></svg>
+    <div id="result" aria-live="polite">
+      <p id="chant" class="brush"></p>
+      <p id="edges"></p>
+      <p id="title" class="brush"></p>
+      <p id="damage" class="brush"></p>
+      <p id="affinity"></p>
+    </div>
+  </div>
+  <div id="panel">
+    <p id="order" class="brush"></p>
+    <p id="strikes" class="soft" aria-live="polite"></p>
+    <button id="cast" class="go">唱える</button>
+    <div id="hand"></div>
+    <ul id="log"></ul>
+  </div>
+</section>
+
+<section id="prize" hidden>
+  <h2 id="prize-title" tabindex="-1"></h2>
+  <p id="prize-text" class="soft"></p>
+  <div id="prizes"></div>
+  <div id="prize-actions" class="actions"></div>
+</section>
+
+<section id="event" hidden>
+  <h2 id="event-title" tabindex="-1"></h2>
+  <p id="event-text" class="soft"></p>
+  <div id="event-body"></div>
+  <div id="event-actions" class="actions"></div>
+</section>
+
+<section id="end" hidden>
+  <h2 id="end-title" tabindex="-1"></h2>
+  <p id="end-best"></p>
+  <div id="end-circle"></div>
+  <p id="end-hand"></p>
+  <p id="end-stolen"></p>
+  <p id="end-seed" class="soft"></p>
+  <button id="again" class="go">ふたたび旅へ</button>
+</section>
+
+<details>
+  <summary>魔法の原理を読む</summary>
+  <p>辺の威力 ＝ 振り切り（0〜100）× 2語の魔力の合計 ÷ 10。振り切りは、無作為に選んだ2語と比べて、どれだけ近いか、またはどれだけ反対かを表します。2語のベクトルを足した意味と魔物の相性（0.4〜3倍）を辺ごとに掛け、合計したものが呪文の威力です。同じ組を同じ魔物にもう一度ぶつけると、相性は半分になります。数値はすべて仮のものです。</p>
+  <p>陣は、中心から外へ開いていきます。紋、編み目、骨組み、外形を、ロゴスが1つずつ受け持ちます。強く結びつくほど、また魔力が育つほど、そのロゴスが受け持つ部分が、そのロゴスらしい飾りで豪華になっていきます。中央の紋と外形は、はじめのロゴスで決まります。</p>
+  <p class="soft">単語ベクトルは chiVe（Works Applications、Apache-2.0。48万語・300次元の版から4万語）を収めた spaCy ja_core_news_lg（CC BY-SA 4.0）を加工して使っています。加工後のデータも CC BY-SA 4.0 です。</p>
+</details>
+</main>
+<script type="module" src="/src/ui/main.ts"></script>
+</body>
+</html>

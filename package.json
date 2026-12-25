@@ -3,8 +3,18 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "check": "tsc",
     "test": "node --test",
-    "prototype": "python3 -m http.server 8000 --directory prototype",
-    "lab": "python3 -m http.server 8001 --directory lab"
+    "prototype": "python -m http.server 8000 --directory prototype",
+    "lab": "python -m http.server 8001 --directory lab"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

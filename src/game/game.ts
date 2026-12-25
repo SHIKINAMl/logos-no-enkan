@@ -1,0 +1,239 @@
+// ゲームの進行。画面には触らず、「今の状態 + 操作 → 次の状態」だけを決める。
+// 状態はそのままJSONにできる。乱数を使うのは、最初の言葉、敵、儀式の抽選だけ。
+import BATTLE from '../data/battle.json' with { type: 'json' };
+import { affinity, castSpell, effectOf, levelOf, relation, type Card, type Effect, type Kind, type SwingTable } from '../core/spell.ts';
+import { nearestMany, normalize, powerOf, sum, vectorOf, type Words } from '../core/words.ts';
+import { TRIES, bornFrom, drawEvent, sameMaterials, type EventId } from './events.ts';
+import { fillFrom, pickOne, shuffled, type RandomState } from './random.ts';
+
+/** ゲーム中に変わらないもの */
+export interface World {
+  words: Words;
+  table: SwingTable;
+  /** 規則の差し替え。省いたものは data/battle.json の値になる */
+  battle?: Partial<BattleRules>;
+}
+export type BattleRules = typeof BATTLE;
+const rulesOf = (world: World): BattleRules => ({ ...BATTLE, ...world.battle });
+export const handLimitOf = ({ battle }: Pick<World, 'battle'>) => battle?.handLimit ?? BATTLE.handLimit;
+
+export interface CastRecord { battle: number; words: string[]; powers: number[]; title: string; damage: number }
+export type PrizeSource = 'enemy' | 'between' | 'born';
+export interface Prize { word: string; power: number; source: PrizeSource }
+
+interface Base extends RandomState { seed: number }
+interface Progress extends Base {
+  hand: Card[];
+  enemies: string[];
+  /** 何戦目か（0始まり） */
+  battle: number;
+  hp: number;
+  castsLeft: number;
+  stolen: string[];
+  history: CastRecord[];
+  /** 直前の儀式。続けて同じものを出さないために覚えておく */
+  lastRite: EventId | null;
+}
+/** 儀式で試した組み合わせと、そこから生まれる言葉 */
+export interface Trial { words: string[]; born: Card }
+/** 並んだ言葉 offers から、最初の手札を選ぶ */
+export type ChoosingState = Base & { phase: 'choosing'; offers: string[] };
+export type FightingState = Progress & { phase: 'fighting' };
+export type PrizeState = Progress & { phase: 'prize'; prizes: Prize[] };
+/** 戦いの合間。儀式 event で材料を何度か試し、試した中から1つを迎えるか、素通りする */
+export type EventState = Progress & { phase: 'event'; event: EventId; trials: Trial[] };
+/** 儀式で新しい言葉が生まれた直後 */
+export type ChangedState = Progress & { phase: 'changed'; event: EventId; trial: Trial };
+export type EndState = Progress & { phase: 'won' | 'lost' };
+export type GameState = ChoosingState | FightingState | PrizeState | EventState | ChangedState | EndState;
+
+function expectPhase<P extends GameState['phase']>(state: GameState, phase: P): asserts state is Extract<GameState, { phase: P }> {
+  if (state.phase !== phase) throw new Error(`今はできない操作です（${state.phase}）`);
+}
+
+/** 新しい1周を始め、最初の手札の候補を並べる。共鳴か反発をする2語を何組か引いて、混ぜる */
+export function newGame(world: World, seed: number): ChoosingState {
+  const { words, table } = world, { startingHand: S, seeds: allSeeds } = rulesOf(world);
+  const base: Base = { seed, random: seed >>> 0 };
+  const seeds = new Set<string>();
+  fillFrom(base, seeds, S.pairs, allSeeds);
+  const offers = new Set(seeds);
+  for (const word of seeds) {
+    // 元の言葉と共鳴か反発をする言葉を広く集め、その中で魔法の向きに近いものから1つ選ぶ
+    const self = vectorOf(words, word), { from, below, top } = S.partner;
+    const partners = nearestMany(words, words.magic, top, (i) => {
+      if (i < S.wordsFrom || i >= S.wordsTo || offers.has(words.list[i]!)) return false;
+      const { swing } = relation(self, vectorOf(words, words.list[i]!), table);
+      return swing >= from && swing < below;
+    });
+    offers.add(pickOne(base, partners));
+  }
+  const mixed = shuffled(base, [...offers]);
+  return { ...base, phase: 'choosing', offers: mixed };
+}
+
+/** 言葉同士の関係の種類と段階。最初の手札を選ぶときの兆しに使う */
+export type Bonds = Record<string, Record<string, Pick<Omen, 'kind' | 'level'>>>;
+export function bondsOf({ words, table }: World, list: string[]): Bonds {
+  return Object.fromEntries(list.map((a) => [a, Object.fromEntries(list.filter((b) => b !== a).map((b) => {
+    const r = relation(vectorOf(words, a), vectorOf(words, b), table);
+    return [b, { kind: r.kind, level: levelOf(r) }];
+  }))]));
+}
+
+/** 最初の手札を選び、敵を決めて1戦目を始める */
+export function chooseHand(world: World, state: GameState, names: string[]): FightingState {
+  expectPhase(state, 'choosing');
+  const { words, table } = world, rules = rulesOf(world), { size } = rules.startingHand;
+  if (names.length !== size || new Set(names).size < size) throw new Error(`最初の言葉は${size}つ選びます`);
+  if (!names.every((w) => state.offers.includes(w))) throw new Error('並んでいない言葉です');
+  const base: Base = { seed: state.seed, random: state.random };
+  const usable = (list: string[]) => list.filter((w) => words.index.has(w) && !names.includes(w));
+  // はじめは組が1つしか作れないので、1戦目は、その組が効く敵から選ぶ
+  const start = names.slice(0, 2).map((w) => vectorOf(words, w));
+  const beatable = usable(rules.enemies).filter((e) => ['weak', 'good'].includes(effectOf(affinity(start, vectorOf(words, e), table))));
+  const enemies = new Set([pickOne(base, beatable.length ? beatable : usable(rules.enemies))]);
+  fillFrom(base, enemies, rules.hp.length - 1, usable(rules.enemies));
+  const order = [...enemies, pickOne(base, usable(rules.lastEnemies))];
+  const hand = names.map((word) => ({ word, power: powerOf(words, word) }));
+  return startBattle(world, { ...base, hand, enemies: order, stolen: [], history: [], lastRite: null }, 0);
+}
+
+type Carried = Pick<Progress, 'seed' | 'random' | 'hand' | 'enemies' | 'stolen' | 'history' | 'lastRite'>;
+function startBattle(world: World, { seed, random, hand, enemies, stolen, history, lastRite }: Carried, battle: number): FightingState {
+  const rules = rulesOf(world);
+  return {
+    phase: 'fighting', seed, random, enemies, stolen, history, lastRite, battle,
+    hand: hand.map((c) => ({ ...c })),
+    hp: rules.hp[battle]!, castsLeft: rules.castsPerBattle,
+  };
+}
+
+/** 隣り合う2語の組（順番は問わない）を、今の敵にもう何度ぶつけたか */
+export function timesOf({ history, battle }: Pick<Progress, 'history' | 'battle'>, a: string, b: string): number {
+  return history.filter((c) => c.battle === battle && c.words.some((w, i) => (w === a && c.words[i + 1] === b) || (w === b && c.words[i + 1] === a))).length;
+}
+
+/** 言葉を続けて置いたときの、関係と、その組の敵への効き目。強さは段階だけを知らせる */
+export interface Omen { kind: Kind; level: number; effect: Effect; times: number }
+export interface Omens {
+  /** links[先の言葉][次の言葉] */
+  links: Record<string, Record<string, Omen>>;
+  /** 1語だけで唱えたときの効き目 */
+  alone: Record<string, Effect>;
+}
+/** 手札の兆し。どれも段階だけで、威力や相性の数字と陣は、唱えるまで知らせない */
+export function omensOf({ words, table }: World, state: Pick<Progress, 'hand' | 'enemies' | 'battle' | 'history'>): Omens {
+  const { hand } = state, enemy = vectorOf(words, state.enemies[state.battle]!);
+  const vectors = hand.map((c) => vectorOf(words, c.word));
+  const links = Object.fromEntries(hand.map((a, i) => [a.word, Object.fromEntries(hand.flatMap((b, j) => {
+    if (i === j) return [];
+    const r = relation(vectors[i]!, vectors[j]!, table), times = timesOf(state, a.word, b.word);
+    const effect = effectOf(affinity([vectors[i]!, vectors[j]!], enemy, table, times));
+    return [[b.word, { kind: r.kind, level: levelOf(r), effect, times }]];
+  }))]));
+  const alone = Object.fromEntries(hand.map((c, i) => [c.word, effectOf(affinity([vectors[i]!], enemy, table))]));
+  return { links, alone };
+}
+
+/** 手札の言葉を並べて唱える。spell は、画面で順に見せるための計算結果 */
+export function cast(world: World, state: GameState, names: string[]) {
+  expectPhase(state, 'fighting');
+  if (names.length < 1 || names.length > BATTLE.maxWords) throw new Error(`唱えられるのは1〜${BATTLE.maxWords}語です`);
+  if (new Set(names).size < names.length) throw new Error('同じ言葉は一度しか使えません');
+  const cards = names.map((name) => {
+    const card = state.hand.find((c) => c.word === name);
+    if (!card) throw new Error(`手札にない言葉です：${name}`);
+    return card;
+  });
+  const spell = castSpell(world.words, world.table, cards, vectorOf(world.words, state.enemies[state.battle]!), (a, b) => timesOf(state, a, b));
+  const effect = effectOf(spell.affinity), powers = cards.map((c) => c.power);
+  const after: FightingState = {
+    ...state,
+    hp: Math.max(0, state.hp - spell.damage),
+    castsLeft: state.castsLeft - 1,
+    history: [...state.history, { battle: state.battle, words: [...names], powers, title: spell.title, damage: spell.damage }],
+  };
+  return { spell, effect, powers, state: settle(world, after, names) };
+}
+
+/** 唱えた後に、戦いが続くか、終わったかを決める */
+function settle(world: World, state: FightingState, names: string[]): GameState {
+  const enemy = state.enemies[state.battle]!;
+  if (state.hp > 0) return state.castsLeft > 0 ? state : { ...state, phase: 'lost' };
+  if (state.battle === state.enemies.length - 1) return { ...state, phase: 'won', stolen: [...state.stolen, enemy] };
+  return { ...state, phase: 'prize', prizes: prizesFor(world, state, enemy, names) };
+}
+
+/** 奪う候補：敵そのもの、敵と呪文のあいだの言葉、呪文が生んだ言葉 */
+function prizesFor(world: World, { hand, battle }: FightingState, enemy: string, names: string[]): Prize[] {
+  const { words } = world, vectors = names.map((w) => vectorOf(words, w)), foe = vectorOf(words, enemy);
+  const total = normalize(sum(vectors)) ?? foe;
+  const owned = new Set(hand.map((c) => c.word)), taken = new Set([...owned, enemy]);
+  const closest = (v: ArrayLike<number>) => {
+    const word = nearestMany(words, v, 1, (i) => !taken.has(words.list[i]!))[0]!;
+    taken.add(word);
+    return word;
+  };
+  // 奥の敵ほど、強い言葉を落とす
+  const { rate, growth, max } = rulesOf(world).stolenPower;
+  const prize = (word: string, source: PrizeSource): Prize => ({ word, source, power: Math.min(max, Math.round(powerOf(words, word) * (rate + growth * battle))) });
+  const found = [
+    prize(enemy, 'enemy'),
+    prize(closest(normalize(sum([foe, total])) ?? foe), 'between'),
+    prize(closest(total), 'born'),
+  ];
+  return found.filter((p) => !owned.has(p.word));
+}
+
+/** 次の戦いへ持ち越すものだけを取り出す */
+const progressOf = ({ seed, random, hand, enemies, battle, hp, castsLeft, stolen, history, lastRite }: Progress): Progress =>
+  ({ seed, random, hand, enemies, battle, hp, castsLeft, stolen, history, lastRite });
+
+/** 手札に1語加える。上限に達しているときは、代わりに手放す言葉 discard を選ぶ */
+function gain(world: World, hand: Card[], card: Card, discard: string | null): Card[] {
+  if (discard !== null && !hand.some((c) => c.word === discard)) throw new Error(`手札にない言葉です：${discard}`);
+  const kept = hand.filter((c) => c.word !== discard), limit = handLimitOf(world);
+  if (kept.length >= limit) throw new Error(`手札は${limit}語までです。手放す言葉を選んでください`);
+  return [...kept, { word: card.word, power: card.power }];
+}
+
+/** 候補から1つ奪い、手札に加えて儀式へ進む。index が null なら奪わない */
+export function takePrize(world: World, state: GameState, index: number | null, discard: string | null = null): EventState {
+  expectPhase(state, 'prize');
+  const next = progressOf(state);
+  if (index !== null) {
+    const prize = state.prizes[index];
+    if (!prize) throw new Error('その候補はありません');
+    next.hand = gain(world, next.hand, prize, discard);
+    next.stolen = [...next.stolen, prize.word];
+  }
+  const event = drawEvent(next, next.hand.length, next.lastRite);
+  return { ...next, lastRite: event, phase: 'event', event, trials: [] };
+}
+
+/** 材料の組み合わせを試し、何が生まれるかを見る。手札はまだ変わらない */
+export function tryEvent({ words }: World, state: GameState, names: string[]): EventState {
+  expectPhase(state, 'event');
+  if (state.trials.length >= TRIES) throw new Error(`試せるのは${TRIES}回までです`);
+  if (state.trials.some((t) => sameMaterials(state.event, t.words, names))) throw new Error('その組み合わせはもう試しました');
+  const born = bornFrom(words, state.hand, { event: state.event, words: names });
+  return { ...state, trials: [...state.trials, { words: [...names], born }] };
+}
+
+/** 試した中から1つを迎え、手札に加える */
+export function chooseTrial(world: World, state: GameState, index: number, discard: string | null = null): ChangedState {
+  expectPhase(state, 'event');
+  const trial = state.trials[index];
+  if (!trial) throw new Error('その組み合わせは試していません');
+  return { ...progressOf(state), hand: gain(world, state.hand, trial.born, discard), phase: 'changed', event: state.event, trial };
+}
+
+/** 次の戦いへ進む。何も迎えずに素通りすることもできる */
+export function proceed(world: World, state: GameState): FightingState {
+  if (state.phase !== 'changed') expectPhase(state, 'event');
+  return startBattle(world, state, state.battle + 1);
+}
+
+/** 1周で一番強かった呪文 */
+export const strongestCast = (history: CastRecord[]) => history.reduce<CastRecord | null>((best, c) => (!best || c.damage > best.damage ? c : best), null);

@@ -11,23 +11,26 @@
    {
     "kind": "repulsion",
     "swing": 98.355,
-    "power": 669
+    "power": 669,
+    "rate": 2.8
    },
    {
     "kind": "repulsion",
     "swing": 97.942,
-    "power": 705
+    "power": 705,
+    "rate": 2.2585
    },
    {
     "kind": "repulsion",
     "swing": 97.564,
-    "power": 917
+    "power": 917,
+    "rate": 1.7721
    }
   ],
-  "affinity": 2.9994,
-  "damage": 6872,
-  "chant": "刀を喰らう計上を滅ぼす業火を焼き尽くす条文",
-  "title": "刀を喰らう計上"
+  "affinity": 2.2217,
+  "damage": 5090,
+  "chant": "刀を喰らう計上を滅ぼす竜を焼き尽くす順守",
+  "title": "歳入と結膜の相克"
  },
  {
   "enemy": "竜",
@@ -41,23 +44,26 @@
    {
     "kind": "resonance",
     "swing": 83.611,
-    "power": 870
+    "power": 870,
+    "rate": 3
    },
    {
     "kind": "repulsion",
     "swing": 97.942,
-    "power": 705
+    "power": 705,
+    "rate": 2.2585
    },
    {
     "kind": "resonance",
     "swing": 97.857,
-    "power": 568
+    "power": 568,
+    "rate": 2.9198
    }
   ],
-  "affinity": 0.3116,
-  "damage": 668,
-  "chant": "順守に宿る計上を滅ぼす業火に満ちる刀",
-  "title": "計上を喰らう業火"
+  "affinity": 2.735,
+  "damage": 5861,
+  "chant": "順守に宿る計上を滅ぼす竜に満ちる刀",
+  "title": "経費と騎士の輪舞"
  },
  {
   "enemy": "残業",
@@ -71,23 +77,26 @@
    {
     "kind": "resonance",
     "swing": 98.486,
-    "power": 768
+    "power": 768,
+    "rate": 2.9244
    },
    {
     "kind": "repulsion",
     "swing": 98.494,
-    "power": 1192
+    "power": 1192,
+    "rate": 2.9479
    },
    {
     "kind": "repulsion",
     "swing": 93.932,
-    "power": 892
+    "power": 892,
+    "rate": 2.9522
    }
   ],
-  "affinity": 2.8786,
-  "damage": 8210,
-  "chant": "冥福に溶ける慰霊を滅ぼす職場を断つ秘蔵",
-  "title": "慰霊を喰らう職場"
+  "affinity": 2.9428,
+  "damage": 8393,
+  "chant": "冥福に溶ける追悼を滅ぼす職場を断つ秘蔵",
+  "title": "冥福堕ちて有給"
  },
  {
   "enemy": "氷",
@@ -101,23 +110,26 @@
    {
     "kind": "resonance",
     "swing": 77.781,
-    "power": 506
+    "power": 506,
+    "rate": 2.6567
    },
    {
     "kind": "resonance",
     "swing": 63.699,
-    "power": 376
+    "power": 376,
+    "rate": 2.8867
    },
    {
     "kind": "unrelated",
     "swing": 59.923,
-    "power": 288
+    "power": 288,
+    "rate": 2.9138
    }
   ],
-  "affinity": 0.3138,
-  "damage": 367,
-  "chant": "静寂の鮫に寄り添う龍と銀世界",
-  "title": "静寂の鮫"
+  "affinity": 2.794,
+  "damage": 3269,
+  "chant": "闇の地底に寄り添う剣と銀世界",
+  "title": "潜水の樹氷"
  },
  {
   "enemy": "借金",
@@ -131,23 +143,26 @@
    {
     "kind": "unrelated",
     "swing": 20.793,
-    "power": 233
+    "power": 233,
+    "rate": 0.4815
    },
    {
     "kind": "repulsion",
     "swing": 73.499,
-    "power": 514
+    "power": 514,
+    "rate": 2.2215
    },
    {
     "kind": "unrelated",
     "swing": 57.096,
-    "power": 365
+    "power": 365,
+    "rate": 1.5975
    }
   ],
-  "affinity": 1.5338,
-  "damage": 1706,
-  "chant": "求人と龍を拒む煮物と昼",
-  "title": "龍に背く煮物"
+  "affinity": 1.652,
+  "damage": 1837,
+  "chant": "求人と剣を拒む煮物と昼",
+  "title": "名もなき御飯"
  },
  {
   "enemy": "嵐",
@@ -161,23 +176,26 @@
    {
     "kind": "resonance",
     "swing": 98.549,
-    "power": 365
+    "power": 365,
+    "rate": 2.0946
    },
    {
     "kind": "resonance",
     "swing": 98.101,
-    "power": 608
+    "power": 608,
+    "rate": 1.501
    },
    {
     "kind": "unrelated",
     "swing": 12.683,
-    "power": 147
+    "power": 147,
+    "rate": 1.1248
    }
   ],
-  "affinity": 0.8413,
-  "damage": 942,
+  "affinity": 1.6446,
+  "damage": 1842,
   "chant": "湾に溶ける珊瑚礁と一つになる遠浅と転職",
-  "title": "湾に溶ける珊瑚礁"
+  "title": "外洋の遠浅"
  },
  {
   "enemy": "死",
@@ -191,23 +209,26 @@
    {
     "kind": "unrelated",
     "swing": 59.33,
-    "power": 433
+    "power": 433,
+    "rate": 1.3229
    },
    {
     "kind": "unrelated",
     "swing": 27.517,
-    "power": 129
+    "power": 129,
+    "rate": 1.0217
    },
    {
     "kind": "resonance",
     "swing": 63.476,
-    "power": 260
+    "power": 260,
+    "rate": 2.3165
    }
   ],
-  "affinity": 0.3658,
-  "damage": 301,
-  "chant": "姿見と頭蓋、そして日を抱く礼拝",
-  "title": "日の礼拝"
+  "affinity": 1.59,
+  "damage": 1307,
+  "chant": "姿見と頭蓋、そして日を抱く神",
+  "title": "名もなき下旬"
  },
  {
   "enemy": "孤独",
@@ -219,13 +240,14 @@
    {
     "kind": "resonance",
     "swing": 80.928,
-    "power": 251
+    "power": 251,
+    "rate": 2.7135
    }
   ],
-  "affinity": 0.3497,
-  "damage": 88,
-  "chant": "林に宿る曲",
-  "title": "林に宿る曲"
+  "affinity": 2.7131,
+  "damage": 681,
+  "chant": "妖精に宿る曲",
+  "title": "鬱蒼の熱唱"
  },
  {
   "enemy": "影",
@@ -233,10 +255,10 @@
    "灯台"
   ],
   "edges": [],
-  "affinity": 0.5024,
-  "damage": 20,
+  "affinity": 1.725,
+  "damage": 69,
   "chant": "岬",
-  "title": "岬"
+  "title": "桟橋"
  },
  {
   "enemy": "蛇",
@@ -250,22 +272,25 @@
    {
     "kind": "resonance",
     "swing": 99.051,
-    "power": 753
+    "power": 753,
+    "rate": 0.8533
    },
    {
     "kind": "resonance",
     "swing": 95.827,
-    "power": 632
+    "power": 632,
+    "rate": 1.9128
    },
    {
     "kind": "unrelated",
     "swing": 16.674,
-    "power": 147
+    "power": 147,
+    "rate": 0.7151
    }
   ],
-  "affinity": 2.3315,
-  "damage": 3572,
-  "chant": "寒波に溶ける雨と一つになる荒天と煮物",
-  "title": "寒波に溶ける雨"
+  "affinity": 1.2768,
+  "damage": 1956,
+  "chant": "寒波に溶ける雨と一つになる天気と煮物",
+  "title": "寒波の煮物"
  }
 ]

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>魔法陣の確認（開発用）</title>
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; background: #070817; color: #eef2ff; font: 16px/1.6 "Hiragino Sans", "Yu Gothic UI", sans-serif; }
+main { max-width: 900px; margin: auto; padding: 16px; }
+form { display: flex; gap: 8px; }
+input, button { font: inherit; color: inherit; background: #0f1524; border: 1px solid #2a3552; border-radius: 4px; padding: 8px 12px; min-width: 0; }
+input { flex: 1; }
+svg { display: block; width: 100%; }
+#circle { max-width: 520px; margin: 16px auto; aspect-ratio: 1; }
+#result { text-align: center; min-height: 90px; }
+#title { font-size: 28px; }
+#enemies { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+figure { margin: 0; text-align: center; }
+p { margin: 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>魔法陣の確認（開発用）</h1>
+<form><input id="words" value="剣 支出 炎 法令" aria-label="唱える言葉"><input id="power" type="number" min="0" placeholder="力" aria-label="言葉の力。空なら、もとの力"><button disabled>唱える</button></form>
+<p id="message" aria-live="polite">言葉を読み込んでいます</p>
+<svg id="circle" viewBox="0 0 400 400" role="img" aria-label="魔法陣"></svg>
+<div id="result" aria-live="polite"><p id="chant"></p><p id="title"></p></div>
+<h2>言葉1つの陣</h2>
+<div id="enemies"></div>
+</main>
+<script type="module" src="/src/ui/circle_page.ts"></script>
+</body>
+</html>
