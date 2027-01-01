@@ -4,7 +4,7 @@ import DUEL from '../data/duel.json';
 import { chantOf, relation, type Card } from '../core/spell.ts';
 import { vectorOf } from '../core/words.ts';
 import { spellCircle, wordCircle } from '../circle/compose.ts';
-import { bondsOf, cast, chooseHand, choosePath, chooseTrial, newGame, omensOf, pathOmensOf, proceed, takePrize, tryEvent, utter, type Caster, type GameState, type PathState, type World } from '../game/game.ts';
+import { bondsOf, cast, chooseHand, choosePath, chooseTrial, newGame, omensOf, pathOmensOf, proceed, takePrize, tryEvent, type Caster, type GameState, type PathState, type World } from '../game/game.ts';
 import { decodeDeck, encodeDeck, openDeck, type Deck } from '../game/deck.ts';
 import { castDuel, startDuel, type DuelState } from '../game/duel.ts';
 import { loadWords } from './data.ts';
@@ -12,7 +12,7 @@ import { loadWords } from './data.ts';
 function createOperations(world: World) {
   const { words, table } = world;
   /** 唱えた結果を、画面で見せる形にする */
-  const draw = ({ spell, effect, powers, grown }: Pick<ReturnType<typeof utter>, 'spell' | 'effect' | 'powers' | 'grown'>) => {
+  const draw = ({ spell, effect, powers, grown }: Pick<ReturnType<typeof cast>, 'spell' | 'effect' | 'powers' | 'grown'>) => {
     const { edges, chant, title, affinity, damage } = spell;
     return { grown, spell: { edges, chant, title, affinity, damage, effect }, circle: spellCircle(spell.vectors, edges, words.spread, powers) };
   };
@@ -32,7 +32,7 @@ function createOperations(world: World) {
     decodeDeck: (code: string) => decodeDeck(words, code),
     rivals: () => DUEL.rivals.map(({ rank, hand }) => ({ rank, deck: openDeck(words, hand) })),
     startDuel: (mine: Deck, theirs: Deck, seed: number) => startDuel(mine, theirs, seed),
-    castDuel: (state: DuelState, names: string[]) => { const { answer, state: next, ...result } = castDuel(world, state, names); return { ...draw(result), answer, state: next }; },
+    castDuel: (state: DuelState, names: string[]) => { const { answer, state: next, ...result } = castDuel(world, state, names); return { ...draw({ ...result, grown: [] }), answer, state: next }; },
     omens: (state: Caster) => omensOf(world, state),
     /** 唱えた結果と、その陣 */
     cast(state: GameState, names: string[]) {

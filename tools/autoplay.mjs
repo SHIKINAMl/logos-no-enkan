@@ -31,6 +31,8 @@ export const PLAYERS = {
   '人なみ・儀式は素通り': { noise: 30, sees: 'tier', events: 'skip' },
   // 奪う候補から、手札と一番強く共鳴するものを選び続ける。これが飛び抜けて勝つなら、似た言葉を集めやすすぎる
   '人なみ・似たものを集める': { noise: 30, sees: 'tier', tries: 100, events: 'random', collects: 'near' },
+  // 戦いのはじめに選んだ並びを、最後まで唱え続ける。これが人なみより勝つなら、慣れが弱すぎる
+  '人なみ・同じ並びを連発': { noise: 30, sees: 'tier', tries: 100, events: 'random', repeats: true },
   // 言葉の意味を見ずに、力の強い順に並べ、力の強い順に材料にする。これで勝てるなら、力が強すぎる
   力だけ見る: { powerOnly: true, events: 'strong' },
   '人なみ・強い順に材料': { noise: 30, sees: 'tier', tries: 100, events: 'strong' },
@@ -113,17 +115,26 @@ function closeness({ words, table }, hand, word, either = false) {
 
 export function playOnce(world, player, seed) {
   const r = { random: seed * 7919 };
-  const log = { won: false, battle: 0, casts: BATTLE.hp.map(() => 0), damage: BATTLE.hp.map(() => []), size: [], first: [], top: [], mean: [], kinds: { resonance: 0, repulsion: 0, unrelated: 0 }, events: {}, near: [], omens: {}, differ: 0, paths: 0 };
+  const log = { won: false, battle: 0, casts: BATTLE.hp.map(() => 0), damage: BATTLE.hp.map(() => []), size: [], first: [], top: [], mean: [], kinds: { resonance: 0, repulsion: 0, unrelated: 0 }, events: {}, near: [], omens: {}, differ: 0, paths: 0, fresh: [], raised: [], again: 0, same: 0, spells: 0 };
   let state = walk(world, begin(world, newGame(world, seed), player, r), player, r, log);
   while (state.phase === 'fighting') {
-    const { spell, state: next } = cast(world, state, chooseSpell(world, state, player, r));
+    const last = state.history.at(-1);
+    const names = player.repeats && last?.battle === state.battle ? last.words : chooseSpell(world, state, player, r), { spell, grown, state: next } = cast(world, state, names);
     if (!log.casts[state.battle]) { log.size[state.battle] = state.hand.length; log.first[state.battle] = spell.damage; const p = state.hand.map((c) => c.power); log.top[state.battle] = Math.max(...p); log.mean[state.battle] = Math.round(p.reduce((a, b) => a + b) / p.length); }
     log.casts[state.battle]++;
     log.damage[state.battle].push(spell.damage);
     for (const e of spell.edges) log.kinds[e.kind]++;
     log.battle = state.battle;
+    // 同じ相手にもう一度ぶつけた組と、まったく同じ組だけでできた呪文
+    const before = state.history, worn = names.slice(1).filter((w, i) => timesOf({ history: before, battle: state.battle }, names[i], w)).length;
+    log.again += worn; log.same += +(worn === names.length - 1 && worn > 0); log.spells++;
+    // 唱えて育った言葉の、この戦いでの伸び
+    for (const g of grown) { const rise = (log.raised[state.battle] ??= {}); rise[g.word] = (rise[g.word] ?? 1) * (g.to / g.from); }
     state = next;
     if (state.phase !== 'prize') continue;
+    // 奪う言葉が、いま使っている言葉（最後に唱えた言葉）の平均の何倍か
+    const used = state.hand.filter((c) => state.history.at(-1).words.includes(c.word));
+    log.fresh[state.battle] = state.prizes[0].power / (used.reduce((s, c) => s + c.power, 0) / used.length);
     const near = state.prizes.map((p) => closeness(world, state.hand, p.word));
     near.forEach((x) => log.near.push(x));
     const value = player.collects === 'near' ? near : player.powerOnly || player.blind || player.events === 'strong' ? state.prizes.map((p) => p.power)
@@ -158,6 +169,9 @@ export function summarize(name, logs) {
     最強の魔力: reached.map((ls, b) => median(ls.map((l) => l.top[b]))).join('/'),
     道の兆し: ['weak', 'good', 'shallow', 'none'].map((o) => logs.reduce((s, l) => s + (l.omens[o] ?? 0), 0)).join('/'),
     道の差: `${Math.round((logs.reduce((s, l) => s + l.differ, 0) / logs.reduce((s, l) => s + l.paths, 0)) * 100)}%`,
+    '奪う言葉÷使う言葉': stages.slice(0, -1).map((b) => median(logs.map((l) => l.fresh[b]).filter(Boolean)).toFixed(2)).join('/'),
+    '使った言葉の伸び': stages.map((b) => median(logs.flatMap((l) => Object.values(l.raised[b] ?? {}))).toFixed(2)).join('/'),
+    使い回し: `組${Math.round((logs.reduce((s, l) => s + l.again, 0) / edges) * 100)}%・呪文${Math.round((logs.reduce((s, l) => s + l.same, 0) / logs.reduce((s, l) => s + l.spells, 0)) * 100)}%`,
     候補の近さ: (logs.flatMap((l) => l.near).reduce((a, b, _, all) => a + b / all.length, 0)).toFixed(2),
     '共/反/無': Object.values(kinds).map((k) => Math.round((k / edges) * 100)).join('/'),
   };

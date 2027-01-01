@@ -1,9 +1,9 @@
 {
-  "hp": [500, 3500, 9500, 16500, 25000, 36000, 47500, 60500, 74500, 91000],
+  "hp": [500, 3500, 9500, 18000, 27000, 38500, 51000, 68000, 88500, 119000],
   "castsPerBattle": 4,
   "maxWords": 4,
   "handLimit": 8,
-  "power": { "start": 30, "enemy": 40, "step": 15, "max": 999, "grow": { "weak": 0.1, "good": 0.05 } },
+  "power": { "start": 30, "prize": 1.15, "max": 999, "grow": 0.2 },
   "prizes": { "from": 60, "below": 95, "kin": 120, "shadow": 60 },
   "startingHand": {
     "size": 2,

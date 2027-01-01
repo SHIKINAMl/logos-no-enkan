@@ -157,13 +157,11 @@ export function omensOf({ words, table }: World, state: Caster): Omens {
 
 /** 力が育った言葉 */
 export interface Growth { word: string; from: number; to: number }
-/** 敵に効いた組の言葉を育てる。2つの組に入る言葉は、よく効いた方で数える。effects は、唱えた順の組ごとの効き目 */
-function grow(hand: Card[], names: string[], effects: Effect[], { grow: rates, max }: BattleRules['power']) {
-  const rateOf = (effect: Effect | undefined) => (effect === 'weak' ? rates.weak : effect === 'good' ? rates.good : 0);
+/** 唱えた言葉を育てる。share は、呪文が敵の最大体力の何割を削ったか（1まで）。大きく削るほどよく育つ */
+function grow(hand: Card[], names: string[], share: number, { grow: rate, max }: BattleRules['power']) {
   const grown: Growth[] = [];
   const next = hand.map((card) => {
-    const at = names.indexOf(card.word), rate = at < 0 ? 0 : Math.max(rateOf(effects[at - 1]), rateOf(effects[at]));
-    const to = Math.min(max, Math.ceil(card.power * (1 + rate) - 1e-9));
+    const to = names.includes(card.word) ? Math.min(max, Math.round(card.power * (1 + rate * Math.min(1, share)))) : card.power;
     if (to <= card.power) return card;
     grown.push({ word: card.word, from: card.power, to });
     return { ...card, power: to };
@@ -173,7 +171,7 @@ function grow(hand: Card[], names: string[], effects: Effect[], { grow: rates, m
 
 /** 呪文を唱える側。敵は enemies[battle] */
 export type Caster = Pick<Progress, 'hand' | 'enemies' | 'battle' | 'history'>;
-/** 手札の言葉を並べて1回唱え、言葉を育てる。勝ち負けは決めない */
+/** 手札の言葉を並べて1回唱える。言葉の育ちと、勝ち負けは決めない */
 export function utter(world: World, state: Caster, names: string[]) {
   if (names.length < 1 || names.length > BATTLE.maxWords) throw new Error(`唱えられるのは1〜${BATTLE.maxWords}語です`);
   if (new Set(names).size < names.length) throw new Error('同じ言葉は一度しか使えません');
@@ -184,17 +182,17 @@ export function utter(world: World, state: Caster, names: string[]) {
   });
   const spell = castSpell(world.words, world.table, cards, vectorOf(world.words, state.enemies[state.battle]!), (a, b) => timesOf(state, a, b));
   const effect = effectOf(spell.affinity), powers = cards.map((c) => c.power);
-  const { hand, grown } = grow(state.hand, names, spell.edges.length ? spell.edges.map((e) => e.effect) : [effect], rulesOf(world).power);
   const record: CastRecord = { battle: state.battle, words: [...names], powers, title: spell.title, damage: spell.damage };
-  return { spell, effect, powers, grown, hand, record };
+  return { spell, effect, powers, record };
 }
 
 /** 今の敵に唱える。spell は、画面で順に見せるための計算結果 */
 export function cast(world: World, state: GameState, names: string[]) {
   expectPhase(state, 'fighting');
-  const { hand, record, ...result } = utter(world, state, names);
+  const { record, ...result } = utter(world, state, names), rules = rulesOf(world);
+  const { hand, grown } = grow(state.hand, names, record.damage / rules.hp[state.battle]!, rules.power);
   const after: FightingState = { ...state, hand, hp: Math.max(0, state.hp - record.damage), castsLeft: state.castsLeft - 1, history: [...state.history, record] };
-  return { ...result, state: settle(world, after, names) };
+  return { ...result, grown, state: settle(world, after, names) };
 }
 
 /** 唱えた後に、戦いが続くか、終わったかを決める */
@@ -226,8 +224,9 @@ function prizesFor(world: World, state: FightingState, enemy: string, names: str
     taken.add(word);
     return word;
   };
-  // 奥の敵ほど強い。3つの候補の力は同じにして、意味だけで選べるようにする
-  const power = Math.min(W.max, W.enemy + W.step * state.battle);
+  // 手札の平均から決めるので、育てた言葉と差が開かない。3つの候補の力は同じにして、意味だけで選べるようにする
+  const average = state.hand.reduce((sum, c) => sum + c.power, 0) / state.hand.length;
+  const power = Math.min(W.max, Math.round(average * W.prize));
   const prize = (word: string, source: PrizeSource): Prize => ({ word, source, power });
   const found = [prize(enemy, 'enemy'), prize(related('resonance', P.kin), 'kin'), prize(related('repulsion', P.shadow), 'shadow')];
   return found.filter((p) => !state.hand.some((c) => c.word === p.word));

@@ -39,10 +39,10 @@ test('威力は、辺の威力に、その2語の和と敵の相性を掛けて�
   r.edges.forEach((e, i) => assert.equal(e.rate, affinity([r.vectors[i], r.vectors[i + 1]], enemy, table)));
   assert.equal(r.damage, Math.round(r.edges.reduce((s, e) => s + e.power * e.rate, 0)));
 });
-test('一度ぶつけた組だけ、相性が半分になる', () => {
+test('一度ぶつけた組だけ、慣れられて相性が下がる', () => {
   const enemy = vectorOf(words, '竜'), first = castSpell(words, table, cards, enemy);
   const again = castSpell(words, table, cards, enemy, (a, b) => (a === '剣' && b === '炎' ? 1 : 0));
-  assert.deepEqual(again.edges.map((e) => e.rate), first.edges.map((e, i) => (i ? e.rate : e.rate / 2)));
+  assert.deepEqual(again.edges.map((e) => e.rate), first.edges.map((e, i) => (i ? e.rate : e.rate * RULES.affinity.worn)));
 });
 test('詠唱は、選んだ言葉への呼びかけで始まり、最後だけ命じる形で締める', () => {
   const R = (swing) => ({ kind: 'resonance', swing }), P = (swing) => ({ kind: 'repulsion', swing }), U = { kind: 'unrelated', swing: 10 };

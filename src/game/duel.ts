@@ -1,10 +1,10 @@
-// デッキ同士の対戦。お互いに、相手のデッキの名前を敵とみなして同じ回数だけ唱え、威力の合計を競う。
+// デッキ同士の対戦。お互いに、相手のデッキの名前を敵とみなして同じ回数だけ唱え、威力の合計を競う。対戦では言葉は育たない。
 // 相手のデッキは、手札の兆しと同じ情報だけを見て自動で唱える。数値は data/duel.json
 import BATTLE from '../data/battle.json' with { type: 'json' };
 import DUEL from '../data/duel.json' with { type: 'json' };
 import type { Card } from '../core/spell.ts';
 import type { Deck } from './deck.ts';
-import { omensOf, utter, type CastRecord, type Caster, type World } from './game.ts';
+import { omensOf, utter, type Caster, type World } from './game.ts';
 import { shuffled, type RandomState } from './random.ts';
 
 /** 対戦の片方。enemies には、相手のデッキの名前だけが入る */
@@ -47,8 +47,8 @@ export function castDuel(world: World, state: DuelState, names: string[]) {
   const castsLeft = state.castsLeft - 1;
   const next: DuelState = {
     ...state, ...random, castsLeft, phase: castsLeft ? 'dueling' : 'settled',
-    mine: { ...state.mine, hand: own.hand, history: [...state.mine.history, own.record] },
-    theirs: { ...state.theirs, hand: answer.hand, history: [...state.theirs.history, answer.record] },
+    mine: { ...state.mine, history: [...state.mine.history, own.record] },
+    theirs: { ...state.theirs, history: [...state.theirs.history, answer.record] },
   };
-  return { ...own, answer: answer.record as CastRecord, state: next };
+  return { ...own, answer: answer.record, state: next };
 }

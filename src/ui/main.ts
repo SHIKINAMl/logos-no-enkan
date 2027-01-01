@@ -113,7 +113,7 @@ async function main() {
     const limit = handLimitOf({}), full = state.hand.length >= limit;
     const take = async (index: number | null, discard: string | null = null) => event.start(await engine.takePrize(state, index, discard));
     byId('prize-title').textContent = `「${state.enemies[state.battle]}」を退けた`;
-    byId('prize-text').textContent = `ロゴスを1つ奪い、手札に加えられます。奥の魔物から奪うほど、魔力は強くなります。手札は${state.hand.length}個で、${limit}個まで携えられます。`;
+    byId('prize-text').textContent = `ロゴスを1つ奪い、手札に加えられます。その魔力は、いまの手札の平均より少し強くなります。手札は${state.hand.length}個で、${limit}個まで携えられます。`;
     const prizes = state.prizes.map((p) => element('button', 'prize', circleImage(engine.wordCircle(p.word)),
       element('b', 'brush', p.word), element('span', '', magic(p.power)), element('span', '', SOURCE[p.source])));
     const skip = element('button', '', '奪わずに立ち去る');

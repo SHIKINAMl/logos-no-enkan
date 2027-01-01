@@ -43,7 +43,7 @@ test('対戦は、相手のデッキの名前を敵として、旅と同じ計�
   assert.deepEqual([start.mine.enemies, start.theirs.enemies], [[strong.name], [weak.name]]);
   const same = cast(world, { ...start.mine, phase: 'fighting', hp: 1e9, castsLeft: 4 }, names);
   assert.equal(spell.damage, same.spell.damage);
-  assert.deepEqual(state.mine.hand, same.state.hand, '唱えた言葉の育ち方も同じ');
+  assert.deepEqual([state.mine.hand, state.theirs.hand], [weak.hand, strong.hand], '対戦では言葉は育たない');
   assert.deepEqual(powers, names.map((w) => weak.hand.find((c) => c.word === w).power));
   assert.deepEqual(state.theirs.history, [answer]);
   assert.equal(state.castsLeft, DUEL.casts - 1);
@@ -61,7 +61,6 @@ test('決まった回数で終わり、合計の大きい方が勝つ。同じ�
   assert.equal(verdictOf(state), totalOf(state.mine) > totalOf(state.theirs) ? 'win' : 'lose');
   assert.equal(verdictOf({ mine: state.mine, theirs: state.mine }), 'draw');
   assert.throws(() => castDuel(world, state, top(state.mine)), /もう終わって/);
-  assert.deepEqual(strong.hand, openDeck(words, DUEL.rivals[2].hand).hand, '対戦で育っても、元のデッキは変わらない');
 });
 
 test('自動の相手は、こちらの並びに左右されず、でたらめよりずっと強い呪文を選ぶ', () => {

@@ -13,6 +13,7 @@ const world = { words, table: json('../prototype/tab.json') };
 const BATTLE = json('../src/data/battle.json');
 // 試作は、敵、体力、手札の上限が今と違い、名前に魔法の向きを足さない。照合では試作に合わせ、イベントは素通りする
 const prototype = { ...world, words: { ...words, magic: words.magic.map(() => 0) }, battle: json('./prototype_battle.json') };
+const RULES = json('../src/data/rules.json');
 const ENEMIES = Object.values(BATTLE.enemies).flat();
 const golden = json('./game_golden.json');
 
@@ -133,7 +134,7 @@ test('兆しは、唱えたときの関係と効き目と同じで、数字は�
   assert.equal(alone[names[0]], cast(world, state, [names[0]]).effect);
   // 唱えた後は、ぶつけた組だけ効き目が落ちる
   const later = omensOf(world, next).links, again = cast(world, next, names).spell;
-  again.edges.forEach((e, i) => { assert.equal(e.rate, spell.edges[i].rate / 2); assert.equal(later[names[i + 1]][names[i]].times, 1); });
+  again.edges.forEach((e, i) => { assert.equal(e.rate, spell.edges[i].rate * RULES.affinity.worn); assert.equal(later[names[i + 1]][names[i]].times, 1); });
   assert.equal(later[names[0]][names[2]].times, 0);
   for (const [a, row] of Object.entries(omens)) for (const [b, omen] of Object.entries(row)) {
     assert.deepEqual(omen, omens[b][a], '順番を入れ替えても同じ');
@@ -165,27 +166,33 @@ test('奪う候補は、敵と、敵に共鳴する言葉と、敵に反発す�
   }
 });
 
-test('奪う言葉は、奥の敵ほど強い', () => {
+test('奪う言葉の力は、戦いの後の手札の平均から決まり、何戦目かにはよらない', () => {
   const start = begin(3), names = start.hand.map((c) => c.word);
-  const power = (battle) => cast(world, { ...start, battle, enemies: Array(9).fill(start.enemies[0]), hp: 1 }, names).state.prizes.at(-1).power;
-  assert.ok(power(0) < power(4) && power(4) < power(8));
-});
-test('敵に効いた組の言葉だけが育ち、唱えた威力には、育つ前の力を使う', () => {
-  const start = begin(1), rates = BATTLE.power.grow, seen = new Set();
-  const hand = ['森', '海', '星', '夜', '台所'].map((word) => ({ word, power: 100 })), names = ['森', '海', '星', '夜'];
-  for (const enemy of ENEMIES) {
-    const { spell, grown, powers, state } = cast(world, freeze({ ...start, hand, enemies: start.enemies.map(() => enemy), hp: 1e9 }), names);
-    assert.deepEqual(powers, [100, 100, 100, 100]);
-    names.forEach((word, i) => {
-      const effects = [spell.edges[i - 1], spell.edges[i]].filter(Boolean).map((e) => effectOf(e.rate));
-      const rate = effects.includes('weak') ? rates.weak : effects.includes('good') ? rates.good : 0;
-      assert.equal(state.hand[i].power, Math.round(100 * (1 + rate)));
-      assert.equal(grown.some((g) => g.word === word), rate > 0);
-      seen.add(rate);
-    });
-    assert.equal(state.hand[4].power, 100);
+  const even = { ...world, battle: { hp: BATTLE.hp.map(() => 5000) } };
+  const prize = (power, battle = 0) => cast(even, { ...start, battle, hand: names.map((word) => ({ word, power })), enemies: Array(9).fill(start.enemies[0]), hp: 1 }, names).state;
+  for (const power of [30, 120, 400]) {
+    const state = prize(power), average = state.hand.reduce((s, c) => s + c.power, 0) / state.hand.length;
+    assert.ok(state.prizes.every((p) => p.power === Math.round(average * BATTLE.power.prize)));
+    assert.equal(prize(power, 8).prizes[0].power, state.prizes[0].power);
   }
-  assert.equal(seen.size, 3);
+  assert.equal(prize(BATTLE.power.max).prizes[0].power, BATTLE.power.max);
+});
+test('唱えた言葉は、敵の生命を大きく削るほどよく育つ。唱えた威力には、育つ前の力を使う', () => {
+  const start = begin(1), rate = BATTLE.power.grow, hand = ['森', '海', '星', '夜', '台所'].map((word) => ({ word, power: 100 })), names = ['森', '海', '星', '夜'];
+  const at = (max, cards = hand) => cast({ ...world, battle: { hp: [max] } }, freeze({ ...start, hand: cards, hp: max }), names);
+  const { damage } = at(1e9).spell;
+  const risen = [0.5, 1, 2, 4, 100].map((times) => {
+    const { spell, grown, powers, state } = at(damage * times), to = Math.round(100 * (1 + rate * Math.min(1, 1 / times)));
+    assert.deepEqual([spell.damage, powers], [damage, [100, 100, 100, 100]]);
+    assert.deepEqual(state.hand.map((c) => c.power), [to, to, to, to, 100], '唱えなかった言葉は育たない');
+    assert.deepEqual(grown, to > 100 ? names.map((word) => ({ word, from: 100, to })) : []);
+    return to;
+  });
+  assert.ok(risen[0] === risen[1] && risen[1] > risen[2] && risen[2] > risen[3] && risen[3] > risen[4], `${risen}`);
+  // 1回で倒しても、何回かに分けても、育つ合計はほとんど変わらない
+  assert.ok(Math.abs((1 + rate / 4) ** 4 - (1 + rate)) < 0.05);
+  const most = at(damage, hand.map((c) => ({ ...c, power: BATTLE.power.max })));
+  assert.ok(most.state.hand.every((c) => c.power === BATTLE.power.max) && !most.grown.length, '上限は超えない');
 });
 
 test('出さないと決めた言葉は、最初の候補にも、奪う候補にも、儀式にも出ない', () => {
