@@ -24,8 +24,8 @@ export function createArena(engine: Engine, battle: ReturnType<typeof createBatt
     return {
       caster: state.mine, gauge: own + other ? other / (own + other) : 0.5,
       impact: (damage) => damage / Math.max(1, damage, ...state.theirs.history.map((c) => c.damage)),
-      heading: `あなたのデッキ「${state.mine.name}」が挑む、相手のデッキの真名`,
-      status: `あなた ${number(own)}　対　相手 ${number(other)}　詠唱はあと${state.castsLeft}回`,
+      heading: '相手のデッキの真名',
+      status: `あなた ${number(own)}　対　相手 ${number(other)}`, castsLeft: state.castsLeft, mortal: false, opening: '相手のデッキの真名',
       log: state.mine.history.flatMap((c, i) => [`あなた：${describeCast(c)}`, `相手：${describeCast(state.theirs.history[i]!)}`]).reverse(),
       finish: state.phase === 'settled' ? { label: '勝敗を見る', go: () => showVerdict(state, mine, theirs) } : null,
       async cast(names) {

@@ -9,22 +9,36 @@
 </head>
 <body data-scene="start">
 <canvas id="sparks" aria-hidden="true"></canvas>
+<div id="flash" aria-hidden="true"></div>
+<div id="veil" aria-hidden="true"></div>
+<header id="hud">
+  <ol id="track" hidden></ol>
+  <button id="help">遊び方</button>
+</header>
 <main>
 <section id="start">
   <svg id="emblem" viewBox="0 0 400 400" aria-hidden="true"></svg>
   <h1 tabindex="-1">ロゴスの円環</h1>
-  <p id="rules">言葉には魔力が宿ります。手札のロゴスを4つまで結び、<b>並べる順番</b>を考えて唱えてください。隣り合うロゴスの意味が、とても近い（共鳴）か正反対（反発）なら呪文は強く、無関係なら弱くなります。1つ選ぶと、次に結ぶロゴスの兆しが札に浮かびます。❀は共鳴、▲は反発で、数が多いほど強く結びつきます。隣り合う2つが結ばれると新しい意味が生まれ、魔物にぶつかります。その意味が、魔物ととても近いか正反対なら深く効きます。札の右下の印（◎○△×）が効き目です。同じ2つの組は、順番が逆でも、同じ魔物には2度目から少し効きにくくなります。旅は、自分で選んだ2つのロゴスから始まります。魔物を退けて奪い、秘儀で材料の組み合わせを試して新しいロゴスを生み、手札を育ててください。呪文が魔物の生命を大きく削るほど、唱えたロゴスの魔力もよく育ちます。戦いの前には魔物が2体並び、挑む方を選べます。待ち受ける魔物は10体、詠唱は1体につき4回までです。</p>
+  <p class="brush tagline">言葉を結び、陣を成し、魔物を退けよ</p>
   <p id="status" class="soft" aria-live="polite">ロゴスを呼び集めています</p>
+  <div id="menu" hidden>
+    <button id="begin" class="go">旅に出る</button>
+    <button id="to-arena">デッキで対戦する</button>
+  </div>
+</section>
+
+<section id="choose" hidden>
+  <h2 tabindex="-1">2つのロゴスを選ぶ</h2>
+  <p id="choose-text" class="soft" aria-live="polite"></p>
   <div id="offers"></div>
-  <button id="depart" class="go" hidden>旅立つ</button>
-  <p><button id="to-arena" hidden>デッキで対戦する</button></p>
+  <button id="depart" class="go">旅立つ</button>
 </section>
 
 <section id="path" hidden>
   <h2 id="path-title" tabindex="-1"></h2>
   <p id="path-text" class="soft"></p>
   <div id="paths"></div>
-  <p id="path-hand" class="soft"></p>
+  <div id="path-hand" class="mini"></div>
 </section>
 
 <section id="arena" hidden>
@@ -51,34 +65,40 @@
 
 <section id="fight" hidden>
   <div id="enemy">
-    <div id="enemy-circle"></div>
-    <div>
+    <div id="enemy-info">
       <p id="battle-number" class="soft"></p>
       <h2 id="enemy-name" tabindex="-1"></h2>
-      <div class="bar"><div id="hp-bar"></div></div>
-      <p id="hp-text" class="soft"></p>
+      <div class="bar"><div id="hp-ghost"></div><div id="hp-bar"></div></div>
+      <p id="hp-text"></p>
+    </div>
+    <div id="enemy-body">
+      <div id="enemy-circle"></div>
+      <div id="pops" aria-hidden="true"></div>
     </div>
   </div>
   <div id="stage">
     <svg id="circle" viewBox="0 0 400 400" role="img" aria-label="魔法陣"></svg>
     <div id="result" aria-live="polite">
       <p id="chant" class="brush"></p>
-      <p id="edges"></p>
       <p id="title" class="brush"></p>
-      <p id="damage" class="brush"></p>
+      <p id="edges"></p>
       <p id="affinity"></p>
-      <p id="growth"></p>
+      <p id="growth" class="unseen"></p>
       <p id="echo"></p>
       <button id="keep" hidden>この呪文を残す</button>
     </div>
   </div>
   <div id="panel">
-    <p id="order" class="brush"></p>
-    <p id="strikes" class="soft" aria-live="polite"></p>
-    <button id="cast" class="go">唱える</button>
+    <div id="rite">
+      <div id="slots"></div>
+      <p id="strikes" class="unseen" aria-live="polite"></p>
+      <p id="casts"></p>
+      <button id="cast" class="go">唱える</button>
+    </div>
     <div id="hand"></div>
-    <ul id="log"></ul>
   </div>
+  <details id="records"><summary>唱えた呪文</summary><ul id="log"></ul></details>
+  <div id="banner" aria-hidden="true"></div>
 </section>
 
 <section id="prize" hidden>
@@ -111,6 +131,23 @@
   <button id="again" class="go">ふたたび旅へ</button>
 </section>
 
+<dialog id="guide" aria-labelledby="guide-title">
+  <h2 id="guide-title" class="brush">遊び方</h2>
+  <dl>
+    <dt>結ぶ</dt><dd>手札のロゴスを4つまで、<b>並べる順番</b>を考えて選びます。隣り合うロゴスの意味が、とても近い（<b class="resonance">❀ 共鳴</b>）か正反対（<b class="repulsion">▲ 反発</b>）なら呪文は強く、無関係なら弱くなります。印が多いほど、強く結びつきます。</dd>
+    <dt>射抜く</dt><dd>隣り合う2つが結ばれると新しい意味が生まれ、魔物にぶつかります。その意味が、魔物ととても近いか正反対なら深く効きます。札の下の印（◎○△×）が効き目です。同じ2つの組は、順番が逆でも、同じ魔物には2度目から少し効きにくくなります。</dd>
+    <dt>育てる</dt><dd>呪文が魔物の生命を大きく削るほど、唱えたロゴスの魔力が育ちます。魔物を退けるとロゴスを1つ奪えます。秘儀では、材料の組み合わせを試して、新しいロゴスを生めます。</dd>
+    <dt>旅する</dt><dd>戦いの前には魔物が2体並び、挑む方を選べます。待ち受ける魔物は10体、詠唱は1体につき4回までです。</dd>
+  </dl>
+  <details>
+    <summary>魔法の原理を読む</summary>
+    <p>辺の威力 ＝ 振り切り（0〜100）× 2語の魔力の合計 ÷ 10。振り切りは、無作為に選んだ2語と比べて、どれだけ近いか、またはどれだけ反対かを表します。2語のベクトルを足した意味と魔物の相性（0.4〜3倍）を辺ごとに掛け、合計したものが呪文の威力です。同じ組を同じ魔物にもう一度ぶつけると、相性は0.75倍になります。数値はすべて仮のものです。</p>
+    <p>陣は、中心から外へ開いていきます。紋、編み目、骨組み、外形を、ロゴスが1つずつ受け持ちます。強く結びつくほど、また魔力が育つほど、そのロゴスが受け持つ部分が、そのロゴスらしい飾りで豪華になっていきます。中央の紋と外形は、はじめのロゴスで決まります。</p>
+    <p class="soft">単語ベクトルは chiVe（Works Applications、Apache-2.0。48万語・300次元の版から4万語）を収めた spaCy ja_core_news_lg（CC BY-SA 4.0）を加工して使っています。加工後のデータも CC BY-SA 4.0 です。</p>
+  </details>
+  <div class="actions"><button id="guide-close" class="go">閉じる</button></div>
+</dialog>
+
 <dialog id="keepsake" aria-label="呪文の画像">
   <div id="keepsake-view"></div>
   <p id="keepsake-message" class="soft" aria-live="polite"></p>
@@ -121,13 +158,6 @@
     <button id="keepsake-close">閉じる</button>
   </div>
 </dialog>
-
-<details>
-  <summary>魔法の原理を読む</summary>
-  <p>辺の威力 ＝ 振り切り（0〜100）× 2語の魔力の合計 ÷ 10。振り切りは、無作為に選んだ2語と比べて、どれだけ近いか、またはどれだけ反対かを表します。2語のベクトルを足した意味と魔物の相性（0.4〜3倍）を辺ごとに掛け、合計したものが呪文の威力です。同じ組を同じ魔物にもう一度ぶつけると、相性は0.75倍になります。数値はすべて仮のものです。</p>
-  <p>陣は、中心から外へ開いていきます。紋、編み目、骨組み、外形を、ロゴスが1つずつ受け持ちます。強く結びつくほど、また魔力が育つほど、そのロゴスが受け持つ部分が、そのロゴスらしい飾りで豪華になっていきます。中央の紋と外形は、はじめのロゴスで決まります。</p>
-  <p class="soft">単語ベクトルは chiVe（Works Applications、Apache-2.0。48万語・300次元の版から4万語）を収めた spaCy ja_core_news_lg（CC BY-SA 4.0）を加工して使っています。加工後のデータも CC BY-SA 4.0 です。</p>
-</details>
 </main>
 <script type="module" src="/src/ui/main.ts"></script>
 </body>

@@ -4,7 +4,7 @@ import { handLimitOf, strongestCast, type EndState, type FightingState, type Pat
 import { systemOf } from '../game/paths.ts';
 import { createArena } from './arena.ts';
 import { createBattle, describeCast, type Scene } from './battle.ts';
-import { byId, choices, circleImage, element, setAura, sparks } from './dom.ts';
+import { byId, choices, circleImage, element, replay, setAura, sparks } from './dom.ts';
 import { startEngine } from './engine.ts';
 import { createEventScene } from './event.ts';
 import { createKeepsake } from './keepsake.ts';
@@ -12,7 +12,7 @@ import { loadDeck, saveDeck } from './storage.ts';
 import { mountCircle } from './svg.ts';
 import { NUMERALS, KIND, OMEN, REACH, SOURCE, magic, number, showOmen } from './labels.ts';
 
-const SCENES = ['start', 'path', 'fight', 'prize', 'event', 'end', 'arena', 'verdict'] as const;
+const SCENES = ['start', 'choose', 'path', 'fight', 'prize', 'event', 'end', 'arena', 'verdict'] as const;
 const status = byId('status');
 /** 始まりの画面に浮かべる陣の言葉。ゆっくり回すので、外形が丸いものにする */
 const TITLE_WORD = '魔法';
@@ -20,10 +20,22 @@ const TITLE_WORD = '魔法';
 function show(scene: (typeof SCENES)[number]) {
   if (scene !== 'fight') setAura(null);
   sparks.clear();
+  replay(byId('veil'), 'lift');
+  // 旅の途中だけ、何体目かの道のりを見せる
+  if (!['path', 'fight', 'prize', 'event'].includes(scene)) showTrack(null);
   document.body.dataset.scene = scene;
   for (const id of SCENES) byId(id).hidden = id !== scene;
   scrollTo({ top: 0 });
   byId(scene).querySelector<HTMLElement>('h1, h2')?.focus({ preventScroll: true });
+}
+
+/** 道のり。退けた魔物、いまの魔物、まだ見ぬ魔物を、灯の列で見せる */
+function showTrack(battle: number | null, cleared = false) {
+  const track = byId('track'), total = BATTLE.hp.length;
+  track.hidden = battle === null;
+  if (battle === null) return;
+  track.setAttribute('aria-label', `道のり：全${total}体のうち、第${NUMERALS[battle]}の魔物${cleared ? 'を退けた' : ''}`);
+  track.replaceChildren(...BATTLE.hp.map((_, i) => element('li', i < battle || (cleared && i === battle) ? 'done' : i === battle ? 'now' : '', element('span', '', NUMERALS[i]!))));
 }
 
 /** 最初の1周だけ、アドレスの ?seed=数字 で種を指定できる */
@@ -33,15 +45,17 @@ function firstSeed(): number | null {
 }
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000_000;
 
+const guide = byId<HTMLDialogElement>('guide');
+byId<HTMLButtonElement>('help').onclick = () => guide.showModal();
+byId<HTMLButtonElement>('guide-close').onclick = () => guide.close();
+
 async function main() {
   const engine = await startEngine((bytes) => { status.textContent = `ロゴスを呼び集めています（${(bytes / 1e6).toFixed(1)}MB）`; });
   mountCircle(byId<SVGSVGElement>('emblem'), await engine.wordCircle(TITLE_WORD));
   const keep = createKeepsake(engine);
-  /** 始まりの画面に、まだ旅立っていないロゴスが並んでいるか */
-  let waiting = false;
   const battle = createBattle(engine, keep);
   const arena = createArena(engine, battle, show);
-  byId<HTMLButtonElement>('leave-arena').onclick = () => { if (waiting) show('start'); else void begin(randomSeed()); };
+  byId<HTMLButtonElement>('leave-arena').onclick = () => show('start');
   for (const id of ['to-arena', 'end-arena']) byId<HTMLButtonElement>(id).onclick = () => void arena.open();
 
   /** 旅の戦いを、戦いの画面に渡す形にする */
@@ -49,8 +63,9 @@ async function main() {
     const max = BATTLE.hp[state.battle]!;
     return {
       caster: state, gauge: state.hp / max, impact: (damage) => damage / max,
-      heading: `第${NUMERALS[state.battle]}の魔物／全${BATTLE.hp.length}体`,
-      status: `生命 ${number(state.hp)}／${number(max)}　詠唱はあと${state.castsLeft}回`,
+      heading: systemOf(BATTLE.enemies, state.enemies[state.battle]!) ?? '旅の終わり',
+      status: `生命 ${number(state.hp)}／${number(max)}`,
+      castsLeft: state.castsLeft, mortal: true, opening: state.battle === BATTLE.hp.length - 1 ? '最後の魔物' : `第${NUMERALS[state.battle]}の魔物`,
       log: state.history.filter((c) => c.battle === state.battle).reverse().map(describeCast),
       finish: state.phase === 'fighting' ? null : state.phase === 'prize' ? { label: 'ロゴスを奪う', go: () => showPrizes(state) } : { label: '旅の結末へ', go: () => showEnd(state) },
       async cast(names) {
@@ -61,6 +76,7 @@ async function main() {
   }
 
   const event = createEventScene(engine, () => show('event'), (state) => void showPaths(state));
+  const choosing = byId('choose-text');
 
   /** 並んだロゴスから2つを選ぶ。1つ選ぶと、残りの札に兆しが浮かぶ */
   async function begin(seed: number) {
@@ -86,26 +102,25 @@ async function main() {
       }
       depart.disabled = !full;
       const pair = full ? bonds[selected[0]!]![selected[1]!]! : null;
-      status.textContent = pair ? `「${selected.join('」と「')}」は${KIND[pair.kind]}${OMEN[pair.kind].repeat(pair.level)}。${pair.level ? 'この2つで旅立ちますか' : '結びつきが弱く、はじめの魔物にも苦しみそうです'}`
+      choosing.textContent = pair ? `「${selected.join('」と「')}」は${KIND[pair.kind]}${OMEN[pair.kind].repeat(pair.level)}。${pair.level ? 'この2つで旅立ちますか' : '結びつきが弱く、はじめの魔物にも苦しみそうです'}`
         : selected.length ? 'もう1つ選んでください。札の印は、いま選んだロゴスとの相性です。' : '漂うロゴスから、旅に連れていく2つを選んでください。';
     }
-    choices([depart], async () => { await showPaths(await engine.chooseHand(state, selected)); waiting = false; });
+    choices([depart], async () => { await showPaths(await engine.chooseHand(state, selected)); });
     byId('offers').replaceChildren(...cards.map((c) => c.card));
-    waiting = true;
-    depart.hidden = byId('to-arena').hidden = false;
     update();
-    show('start');
+    show('choose');
   }
 
   /** 並んだ魔物から、挑む1体を選ぶ。札の下に、いまの手札での通りやすさが浮かぶ */
   async function showPaths(state: PathState) {
     const last = state.battle === BATTLE.hp.length - 1, omens = await engine.pathOmens(state);
     byId('path-title').textContent = last ? '最後の魔物が待つ' : '道が分かれている';
-    byId('path-text').textContent = `挑む魔物を1体選んでください。印は、いまの手札でどれくらい通りそうかの兆しです。退けると、その魔物にちなんだロゴスを奪えます。（第${NUMERALS[state.battle]}の魔物／全${BATTLE.hp.length}体）`;
+    byId('path-text').textContent = `挑む魔物を1体選んでください。印は、いまの手札でどれくらい通りそうかの兆しです。退けると、その魔物にちなんだロゴスを奪えます。`;
     const cards = state.paths.map((enemy, i) => element('button', 'prize foe', circleImage(engine.wordCircle(enemy)), element('b', 'brush', enemy),
       element('span', '', systemOf(BATTLE.enemies, enemy) ?? '旅の終わり'), element('span', `reach ${omens[i]}`, REACH[omens[i]!])));
     byId('paths').replaceChildren(...choices(cards, async (i) => { battle.start(sceneOf(await engine.choosePath(state, i))); show('fight'); }));
-    byId('path-hand').textContent = `手札：${state.hand.map((c) => `${c.word}（${c.power}）`).join('、')}`;
+    byId('path-hand').replaceChildren(...state.hand.map((c) => element('span', '', element('b', 'brush', c.word), String(c.power))));
+    showTrack(state.battle);
     show('path');
   }
 
@@ -125,6 +140,7 @@ async function main() {
     byId('prizes').className = 'prizes';
     byId('prizes').replaceChildren(...prizes);
     byId('prize-actions').replaceChildren(skip);
+    showTrack(state.battle, true);
     show('prize');
   }
 
@@ -176,7 +192,10 @@ async function main() {
   }
 
   byId<HTMLButtonElement>('again').onclick = () => void begin(randomSeed());
-  await begin(firstSeed() ?? randomSeed());
+  let seed = firstSeed();
+  byId<HTMLButtonElement>('begin').onclick = () => { void begin(seed ?? randomSeed()); seed = null; };
+  status.textContent = '';
+  byId('menu').hidden = false;
 }
 
 main().catch((error) => {

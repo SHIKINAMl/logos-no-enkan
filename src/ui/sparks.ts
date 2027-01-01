@@ -1,6 +1,8 @@
 // 画面に漂う光の粒と、詠唱で飛ぶ光。飾りだけなので、結果には関わらない
 interface Mote { x: number; y: number; vx: number; vy: number; size: number; phase: number }
 interface Spark { from: DOMPoint; bend: DOMPoint; to: DOMPoint; age: number; life: number; size: number }
+/** 砕けて飛び散る火花 */
+interface Shard { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number }
 interface Ring { at: DOMPoint; age: number }
 
 const MOTES = 70, IDLE = '#cdbcff', GOLD = '#ffd36e';
@@ -11,7 +13,7 @@ const middle = (e: Element) => { const r = e.getBoundingClientRect(); return new
 
 export function createSparks(canvas: HTMLCanvasElement) {
   const pen = canvas.getContext('2d')!;
-  let color = IDLE, last = 0, sparks: Spark[] = [], rings: Ring[] = [], running = false;
+  let color = IDLE, last = 0, sparks: Spark[] = [], rings: Ring[] = [], shards: Shard[] = [], running = false;
   const motes: Mote[] = Array.from({ length: MOTES }, () => ({
     x: Math.random(), y: Math.random(), vx: between(-.004, .004), vy: between(-.014, -.003), size: between(.6, 2), phase: between(0, 6.3),
   }));
@@ -56,6 +58,12 @@ export function createSparks(canvas: HTMLCanvasElement) {
       const t = Math.max(0, s.age / s.life - tail * .035), e = t * t, u = 1 - e;
       dot(u * u * s.from.x + 2 * u * e * s.bend.x + e * e * s.to.x, u * u * s.from.y + 2 * u * e * s.bend.y + e * e * s.to.y, s.size * (1 - tail * .2), .9 - tail * .22, tail % 2 ? color : GOLD);
     }
+    shards = shards.filter((s) => (s.age += dt) < s.life);
+    for (const s of shards) {
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      s.vx *= 1 - 2.2 * dt; s.vy = s.vy * (1 - 2.2 * dt) + 260 * dt;
+      dot(s.x, s.y, s.size * (1 - s.age / s.life * .6), 1 - s.age / s.life, s.size > 2.4 ? GOLD : color);
+    }
     rings = rings.filter((r) => (r.age += dt) < .7);
     for (const r of rings) {
       const t = r.age / .7;
@@ -86,7 +94,16 @@ export function createSparks(canvas: HTMLCanvasElement) {
       }
     },
     /** 飛んでいる光と輪を消す。漂う粒は残す */
-    clear() { sparks = []; rings = []; },
+    clear() { sparks = []; rings = []; shards = []; },
+    /** 当たったところから火花を散らす */
+    scatter(at: Element, count: number) {
+      if (quiet.matches) return;
+      const { x, y } = middle(at), reach = at.getBoundingClientRect().width * .3;
+      for (let i = 0; i < count; i++) {
+        const angle = between(0, 6.3), r = between(0, reach), speed = between(80, 620);
+        shards.push({ x: x + r * Math.cos(angle), y: y + r * Math.sin(angle), vx: speed * Math.cos(angle), vy: speed * Math.sin(angle) - 90, age: 0, life: between(.5, 1.3), size: between(1, 3.4) });
+      }
+    },
     /** 光の輪を広げる */
     burst(at: Element) { if (!quiet.matches) rings.push({ at: middle(at), age: 0 }); },
   };
