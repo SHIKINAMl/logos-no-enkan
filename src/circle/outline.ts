@@ -1,4 +1,4 @@
-// 外形16種類。はじめの言葉だけで決まる
+// 外形16種類
 import DATA from '../data/circle.json' with { type: 'json' };
 import { TAU, outlineKind, type Reader } from './params.ts';
 import { CENTER, around, joined, polar, type Pen, type Point, type Segment } from './shapes.ts';
@@ -133,7 +133,7 @@ const thorns: Draw = (pen, r, { lobes, scale }) => {
 const OUTLINES: Draw[] = [ring, polygons, petals, crescent, gear, talisman, satellites, flames, square, braid, chain, feathers, vortex, star, gates, thorns];
 const TRIMMED = new Set([ring, polygons, petals, gear, flames]);
 /** 外形が札のとき、内側の部品を縮めて枠に収める */
-export const innerScale = (r: Reader) => (OUTLINES[outlineKind(r)] === talisman ? 0.84 : 1);
+export const innerScale = (kind: number) => (OUTLINES[kind] === talisman ? 0.84 : 1);
 
 /** 外形の内側に並ぶ小さな飾り */
 function trim(pen: Pen, r: Reader, lobes: number) {
@@ -151,8 +151,8 @@ function trim(pen: Pen, r: Reader, lobes: number) {
   }
 }
 
-export function outline(pen: Pen, r: Reader) {
-  const lobes = r.pick(C.lobes), draw = OUTLINES[outlineKind(r)]!;
+export function outline(pen: Pen, r: Reader, kind = outlineKind(r)) {
+  const lobes = r.pick(C.lobes), draw = OUTLINES[kind]!;
   draw(pen, r, {
     lobes, scale: r.uni(C.scale), tweak: r.uni(C.tweak),
     wobble(t) {

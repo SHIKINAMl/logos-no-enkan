@@ -23,8 +23,14 @@ export function createReader(v: Vector, spread: ArrayLike<number>): Reader {
   return { v, z, uni, pick: ({ dim, min, count }) => min + Math.min(count - 1, Math.floor(uni(dim) * count)) };
 }
 
-/** 外形の番号（0〜15）。4つの次元の符号で決まる */
-export const outlineKind = (r: Reader) => DATA.outline.signs.reduce((n, dim, i) => n + (r.v[dim]! > 0 ? 1 << i : 0), 0);
+/** count 個の候補に、決まった数ずつ次元を割り当て、その和が一番大きいものを選ぶ。1つの次元の偏りに引きずられにくい */
+export interface Taste { from: number; each: number }
+export function favorite(r: Reader, { from, each }: Taste, count: number): number {
+  const score = (k: number) => Array.from({ length: each }, (_, i) => r.z(from + k * each + i)).reduce((s, x) => s + x, 0);
+  return Array.from({ length: count }, (_, k) => k).reduce((best, k) => (score(k) > score(best) ? k : best), 0);
+}
+/** 外形の番号（0〜15） */
+export const outlineKind = (r: Reader) => favorite(r, DATA.outline.taste, DATA.outline.names.length);
 
 export function paletteOf(r: Reader): Palette {
   const { hue, main, sub, subShift } = DATA.palette;

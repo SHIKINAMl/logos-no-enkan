@@ -10,13 +10,16 @@ export interface Deck { name: string; hand: Card[] }
 /** 言葉の番号の付き方が変わったら（語彙を作り直したら）増やす。前の版のコードは読めなくなる */
 const CODE_VERSION = 1;
 
-/** 言葉と力を確かめて、デッキにする。保存したものや、受け取ったものは、必ずここを通す */
-export function openDeck(words: Words, hand: unknown): Deck {
+/**
+ * 言葉と力を確かめて、デッキにする。保存したものや、受け取ったものは、必ずここを通す。
+ * own は、自分のブラウザに残したデッキ。後から「出さない」と決めた言葉が入っていても、失わずに使えるようにする
+ */
+export function openDeck(words: Words, hand: unknown, own = false): Deck {
   const { min } = DUEL.deck, limit = BATTLE.handLimit, max = BATTLE.power.max;
   if (!Array.isArray(hand) || hand.length < min || hand.length > limit) throw new Error(`デッキの言葉は${min}〜${limit}個です`);
   const cards = hand.map((c: Partial<Card> | null): Card => {
     const word = c?.word, power = c?.power, index = typeof word === 'string' ? words.index.get(word) : undefined;
-    if (index === undefined || isHidden(index)) throw new Error('使えない言葉が入っています');
+    if (index === undefined || (!own && isHidden(index))) throw new Error('使えない言葉が入っています');
     if (!Number.isInteger(power) || power! < 1 || power! > max) throw new Error('力の値が正しくありません');
     return { word: word!, power: power! };
   });

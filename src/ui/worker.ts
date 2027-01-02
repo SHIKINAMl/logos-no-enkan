@@ -27,7 +27,7 @@ function createOperations(world: World) {
     choosePath: (state: GameState, index: number) => choosePath(world, state, index),
     pathOmens: (state: PathState) => pathOmensOf(world, state),
     /** 言葉と力を確かめて、名前の付いたデッキにする */
-    openDeck: (hand: unknown) => openDeck(words, hand),
+    openDeck: (hand: unknown) => openDeck(words, hand, true),
     encodeDeck: (hand: Card[]) => encodeDeck(words, hand),
     decodeDeck: (code: string) => decodeDeck(words, code),
     rivals: () => DUEL.rivals.map(({ rank, hand }) => ({ rank, deck: openDeck(words, hand) })),

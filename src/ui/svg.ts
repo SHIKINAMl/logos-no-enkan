@@ -4,6 +4,7 @@ import type { Circle } from '../circle/compose.ts';
 import type { Hsl, Palette } from '../circle/params.ts';
 import { CENTER, type Color, type Point, type Segment, type Shape } from '../circle/shapes.ts';
 
+const MARGIN = 13;
 const NS = 'http://www.w3.org/2000/svg';
 const f = (x: number) => x.toFixed(1);
 const at = (p: Point) => p.map(f).join(' ');
@@ -37,7 +38,8 @@ function toElement(s: Shape, palette: Palette): SVGElement {
 
 /** 陣を描く。返り値の show(step) で、その段階までの図形だけを見せる */
 export function mountCircle(svg: SVGSVGElement, { shapes, palette, lastStep }: Circle) {
-  svg.setAttribute('viewBox', `0 0 ${CENTER * 2} ${CENTER * 2}`);
+  // 外形の飾りが枠から少し出るので、余白を取る
+  svg.setAttribute('viewBox', `${-MARGIN} ${-MARGIN} ${(CENTER + MARGIN) * 2} ${(CENTER + MARGIN) * 2}`);
   // 同じ段階の図形が続くところを1つの層にまとめ、層ごとに見せる
   const layers: { step: number; group: SVGGElement }[] = [];
   for (const shape of shapes) {

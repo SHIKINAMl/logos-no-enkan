@@ -33,6 +33,9 @@ test('写し間違えたデッキコードは、1文字違っても断る', () =
 test('正しくないデッキは断る', () => {
   const good = [{ word: '森', power: 30 }, { word: '海', power: 40 }], hidden = words.list[json('../src/data/hidden_words.json')[0]];
   assert.deepEqual(openDeck(words, good.map((c) => ({ ...c, extra: 1 }))).hand, good, '余分な値は捨てる');
+  const old = good.map((c, i) => (i ? c : { ...c, word: '腫瘍' }));
+  assert.deepEqual(openDeck(words, old, true).hand, old, '自分が残したデッキは、後から外した言葉があっても開ける');
+  assert.throws(() => openDeck(words, old), /使えない言葉/);
   for (const bad of [null, {}, 'x', [], good.slice(0, 1), [good[0], good[0]], [good[0], null], [good[0], { word: 'ない言葉です', power: 3 }], [good[0], { word: hidden, power: 3 }],
     ...[0, -1, 1.5, 1000, '30', NaN].map((power) => [good[0], { word: '海', power }]), Array.from({ length: 9 }, (_, i) => ({ word: words.list[1000 + i], power: 30 }))])
     assert.throws(() => openDeck(words, bad), Error, JSON.stringify(bad));

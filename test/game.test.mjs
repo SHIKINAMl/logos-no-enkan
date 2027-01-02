@@ -198,6 +198,8 @@ test('唱えた言葉は、敵の生命を大きく削るほどよく育つ。�
 test('出さないと決めた言葉は、最初の候補にも、奪う候補にも、儀式にも出ない', () => {
   const HIDDEN = JSON.parse(readFileSync(new URL('../src/data/hidden_words.json', import.meta.url), 'utf8')).map((i) => words.list[i]);
   assert.ok(HIDDEN.includes('癩病') && HIDDEN.includes('コカイン'));
+  for (const w of ['自閉症', '鬱病', '白血病', '腫瘍', '中耳炎']) assert.ok(HIDDEN.includes(w), w);
+  for (const w of ['臆病', '火炎', '陽炎', '炎', '血', '死']) assert.ok(!HIDDEN.includes(w), w);
   for (const w of [...ENEMIES, ...BATTLE.lastEnemies, ...BATTLE.seeds]) assert.ok(!HIDDEN.includes(w), w);
   const near = HIDDEN.slice(0, 40).flatMap((w) => nearestMany(words, vectorOf(words, w), 5, () => true));
   assert.ok(near.every((w) => !HIDDEN.includes(w)));

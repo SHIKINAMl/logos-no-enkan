@@ -8,6 +8,7 @@ import { byId, choices, circleImage, element, replay, setAura, sparks } from './
 import { startEngine } from './engine.ts';
 import { createEventScene } from './event.ts';
 import { createKeepsake } from './keepsake.ts';
+import { sound } from './sound.ts';
 import { loadDeck, saveDeck } from './storage.ts';
 import { mountCircle } from './svg.ts';
 import { NUMERALS, KIND, OMEN, REACH, SOURCE, magic, number, showOmen } from './labels.ts';
@@ -21,6 +22,7 @@ function show(scene: (typeof SCENES)[number]) {
   if (scene !== 'fight') setAura(null);
   sparks.clear();
   replay(byId('veil'), 'lift');
+  if (document.body.dataset.scene !== scene) sound.play('turn');
   // 旅の途中だけ、何体目かの道のりを見せる
   if (!['path', 'fight', 'prize', 'event'].includes(scene)) showTrack(null);
   document.body.dataset.scene = scene;
@@ -46,6 +48,12 @@ function firstSeed(): number | null {
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000_000;
 
 const guide = byId<HTMLDialogElement>('guide');
+const speaker = byId<HTMLButtonElement>('sound');
+const showSpeaker = () => { speaker.textContent = sound.on ? '音 ●' : '音 ○'; speaker.setAttribute('aria-label', '効果音'); speaker.setAttribute('aria-pressed', String(sound.on)); };
+speaker.onclick = () => { sound.toggle(); showSpeaker(); };
+showSpeaker();
+// 戦いの札と詠唱には専用の音がある。ほかのボタンは、まとめて同じ音にする
+addEventListener('click', (e) => { if ((e.target as Element).closest('button, summary') && !(e.target as Element).closest('#panel')) sound.play('tap'); });
 byId<HTMLButtonElement>('help').onclick = () => guide.showModal();
 byId<HTMLButtonElement>('guide-close').onclick = () => guide.close();
 

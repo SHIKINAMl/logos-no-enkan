@@ -19,7 +19,7 @@ main > section > * { max-width: 100%; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* 上の帯。左に道のり、右に遊び方 */
-#hud { --node: 26px; height: var(--hud); display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 0 24px; max-width: 1280px; margin: auto; }
+#hud { --node: 26px; height: var(--hud); display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 24px; max-width: 1280px; margin: auto; }
 #track { list-style: none; display: flex; align-items: center; margin: 0 auto 0 0; padding: 0; font: 500 12px/1 "Shippori Mincho", serif; }
 #track li { width: var(--node); height: var(--node); display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; color: #8583b0; background: var(--bg); position: relative; }
 #track li + li { margin-left: 14px; }
@@ -30,7 +30,7 @@ main > section > * { max-width: 100%; }
 #track li:last-child { border-radius: 4px; rotate: 45deg; margin-left: 20px; line-height: 0; }
 #track li:last-child::before { display: none; }
 #track li:last-child span { rotate: -45deg; }
-#help { background: none; border-color: transparent; color: var(--soft); font-size: 14px; }
+#help, #sound { padding-inline: 8px; white-space: nowrap; background: none; border-color: transparent; color: var(--soft); font-size: 14px; }
 
 /* 場面が変わるとき、闇が晴れる。強く当たったとき、陣の色に光る */
 #veil, #flash { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0; background: #04040d; }
@@ -329,10 +329,10 @@ details p + p { margin-top: 8px; }
 }
 @media (max-width: 799px) {
   main { padding: 0 14px; overflow-x: clip; }
-  #hud { --node: 20px; padding: 0 8px 0 14px; gap: 4px; }
+  #hud { --node: 19px; padding: 0 8px 0 14px; gap: 4px; }
   #track { font-size: 10px; }
-  #track li + li { margin-left: 6px; }
-  #track li + li::before { width: 7px; }
+  #track li + li { margin-left: 4px; }
+  #track li + li::before { width: 5px; }
   #track li:last-child { margin-left: 10px; }
   body::before { background: radial-gradient(ellipse 120% 60% at 50% 45%, var(--aura), transparent 75%); }
   #fight::before { background: radial-gradient(ellipse 110% 40% at 30% 8%, var(--foe-glow), transparent 75%); }

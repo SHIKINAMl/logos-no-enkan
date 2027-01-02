@@ -6,7 +6,7 @@
   },
   "outline": {
     "names": ["円", "多角形", "花弁", "三日月", "歯車", "札", "衛星付き", "炎", "方陣", "編み紐", "鎖", "羽", "渦", "星", "門", "茨"],
-    "signs": [0, 1, 2, 3],
+    "taste": { "from": 140, "each": 3 },
     "lobes": { "dim": 11, "min": 5, "count": 6 },
     "scale": 12,
     "wobble": 24,
@@ -27,6 +27,30 @@
     "thorns": { "dim": 20, "min": 2, "count": 3 },
     "trim": { "dim": 17, "min": 0, "count": 6 },
     "trimCount": { "dim": 18, "min": 1, "count": 3 }
+  },
+  "stance": {
+    "names": ["外形", "骨組み", "編み目", "紋", "文字の帯"],
+    "taste": { "from": 200, "each": 4 },
+    "sway": 220,
+    "grade": 226,
+    "rays": 230,
+    "solo": [
+      { "frame": 128, "lattice": 95, "crest": 50, "band": 145 },
+      { "frame": 172, "lattice": 72, "crest": 42, "band": 0 },
+      { "frame": 0, "lattice": 148, "crest": 84, "band": 0 },
+      { "frame": 0, "lattice": 158, "crest": 128, "band": 0 },
+      { "frame": 136, "lattice": 84, "crest": 50, "band": 178 }
+    ],
+    "spell": [
+      { "crest": 48, "lattice": 84, "inner": 106, "frame": 146, "band": 0 },
+      { "crest": 40, "lattice": 68, "inner": 100, "frame": 170, "band": 0 },
+      { "crest": 62, "lattice": 124, "inner": 124, "frame": 164, "band": 0 },
+      { "crest": 102, "lattice": 112, "inner": 134, "frame": 164, "band": 0 },
+      { "crest": 46, "lattice": 76, "inner": 96, "frame": 132, "band": 160 }
+    ],
+    "lead": { "width": 1.25, "opacity": 1 },
+    "rest": { "width": 0.8, "opacity": 0.85 },
+    "faint": { "width": 0.6, "opacity": 0.6 }
   },
   "ornament": {
     "names": ["珠", "鉤", "楔", "歯", "目盛り", "輪", "菱", "綾", "縁取り", "矢筈", "印", "十字"],
@@ -50,11 +74,7 @@
     "links": 130
   },
   "spell": {
-    "crest": { "scale": 0.92, "size": 2.4 },
-    "lattice": { "size": 3.4 },
-    "marks": { "scale": 1.35, "size": 2.4 },
-    "frame": { "inner": 0.7, "size": 4.2 },
-    "outline": { "size": 5.4 }
+    "crest": { "size": 2.4 }, "lattice": { "size": 3.4 }, "marks": { "scale": 1.35, "size": 2.4 }, "frame": { "size": 4.2 }, "outline": { "size": 5.4 }
   },
   "runes": { "soloCount": { "dim": 22, "min": 10, "count": 4 } },
   "crest": {

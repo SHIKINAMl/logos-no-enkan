@@ -5,6 +5,7 @@ import { byId, circleImage, element, replay, setAura, sparks } from './dom.ts';
 import type { Engine } from './engine.ts';
 import type { Keepsake } from './keepsake.ts';
 import { EFFECT, KIND, NUMERALS, OMEN, magic, number, showOmen } from './labels.ts';
+import { sound } from './sound.ts';
 import { css, mountCircle } from './svg.ts';
 import { createTimeline, type Timeline } from './timeline.ts';
 import type { Casting } from './worker.ts';
@@ -85,6 +86,7 @@ export function createBattle(engine: Engine, keep: Keepsake) {
   }
 
   function choose(word: string) {
+    if (selected.includes(word)) sound.play('drop'); else sound.play('pick', selected.length, omens.links[selected.at(-1)!]?.[word]?.kind);
     selected = selected.includes(word) ? selected.filter((w) => w !== word) : [...selected, word];
     clearResult();
     showHand();
@@ -178,16 +180,19 @@ export function createBattle(engine: Engine, keep: Keepsake) {
     let done = 0;
     for (const [i, { amount, effect }] of hits.entries()) {
       sparks.volley(circle, enemyCircle, impact * (amount / total) + .1);
+      sound.play('volley');
       await wait(430);
       done += amount;
       if (hits.length > 1) pop(number(amount), `hit ${effect}`, (i - (hits.length - 1) / 2) * 30);
       if (scene.mortal) byId('hp-bar').style.width = `${(from + (after.gauge - from) * (done / total)) * 100}%`;
       sparks.burst(enemyCircle);
+      if (hits.length > 1) sound.play('hit', effect);
       replay(enemyCircle, 'struck');
       await wait(190);
     }
     await wait(hits.length > 1 ? 260 : 0);
     pops.replaceChildren();
+    sound.play('slam', impact, spell.effect);
     pop(number(spell.damage), `total ${spell.effect}`);
     pop(EFFECT[spell.effect].mark.slice(2), `verdict ${spell.effect}`);
     fight.style.setProperty('--shake', `${3 + 13 * impact}px`);
@@ -206,18 +211,21 @@ export function createBattle(engine: Engine, keep: Keepsake) {
     const view = mountCircle(circle, drawing);
     circle.setAttribute('aria-label', '描かれていく魔法陣');
     view.show(0);
+    sound.play('weave', 0);
     setAura(css(drawing.palette.main));
     chant.replaceChildren(names.join(' → '));
     await wait(500);
     chant.replaceChildren(spell.chant.opening);
     for (const [i, edge] of spell.edges.entries()) {
       view.show(i + 1);
+      sound.play('weave', i + 1, edge.kind);
       replay(circle, 'pulse');
       const { word, link, end } = spell.chant.clauses[i]!;
       chant.append(word, element('span', edge.kind, link), end);
       await wait(800);
     }
     view.show(view.lastStep);
+    sound.play('weave', view.lastStep);
     replay(circle, 'pulse');
     circle.setAttribute('aria-label', `魔法陣「${spell.title}」`);
     title.textContent = `「${spell.title}」`;
@@ -229,11 +237,13 @@ export function createBattle(engine: Engine, keep: Keepsake) {
     if (scene.mortal && after.gauge <= 0) {
       await wait(800);
       sparks.scatter(enemyCircle, 160);
+      sound.play('shatter');
       enemyCircle.classList.add('fallen');
       showBanner('退けた', scene.caster.enemies[scene.caster.battle]!);
       await wait(900);
-    } else if (scene.mortal && after.finish) showBanner('灯が尽きた', '闇に呑まれる');
+    } else if (scene.mortal && after.finish) { sound.play('doom'); showBanner('灯が尽きた', '闇に呑まれる'); }
     if (grown.length) growth.textContent = `魔力が育った：${grown.map((g) => `${g.word} ${g.from}→${g.to}`).join('、')}`;
+    if (grown.length && after.gauge > 0) sound.play('grow');
     for (const g of grown) cards.get(g.word)?.button.append(element('small', '', `+${g.to - g.from}`));
   }
 
@@ -286,6 +296,7 @@ export function createBattle(engine: Engine, keep: Keepsake) {
       cards = new Map();
       byId<HTMLDetailsElement>('records').open = false;
       showBanner(next.opening, enemy);
+      sound.play('appear');
       clearResult();
       showStatus();
       foresee();
