@@ -84,8 +84,18 @@ export function createVoices(context: BaseAudioContext) {
       for (const k of [1, kind && SECOND[kind] ? SECOND[kind] : 2]) tone(pitch * k, { length: 1.3, gain: 0.11, type: 'triangle', attack: 0.12 });
       bell(pitch * 4, 0.05, 1.1, 0.1);
     },
-    /** 陣から光が飛ぶ */
-    volley() { noise({ length: 0.42, gain: 0.3, from: 500, to: 4200, q: 2, attack: 0.3 }); },
+    /** 陣から光が飛ぶ。反発は稲妻の音、共鳴は澄んだ音が重なる */
+    volley(kind: Kind) {
+      if (kind === 'repulsion') { for (let i = 0; i < 4; i++) noise({ at: i * 0.07, length: 0.14, gain: 0.34, from: 5200 - i * 700, to: 700, q: 0.8 }); return; }
+      noise({ length: 0.42, gain: 0.3, from: 500, to: 4200, q: 2, attack: 0.3 });
+      if (kind === 'resonance') for (const k of [1, 1.5]) tone(note(7) * k, { length: 0.5, gain: 0.09, type: 'triangle', to: note(11) * k, attack: 0.2 });
+    },
+    /** 陣そのものが、相手へ飛ぶ */
+    launch() { noise({ length: 0.5, gain: 0.34, from: 200, to: 2600, q: 1.5, attack: 0.38 }); tone(70, { length: 0.5, gain: 0.3, to: 190, attack: 0.3 }); },
+    /** 捧げた陣がほどける */
+    unravel() { for (let i = 0; i < 8; i++) bell(note(17 - i), 0.05, 0.7, i * 0.1); noise({ length: 1.3, gain: 0.14, from: 3600, to: 400, q: 2, attack: 0.4 }); },
+    /** 儀式で、新しいロゴスが生まれる */
+    born() { bell(note(0), 0.3, 2.8); [5, 7, 9, 12].forEach((i, k) => bell(note(i), 0.1, 1.8, 0.05 + k * 0.06)); tone(note(0) / 2, { length: 1.6, gain: 0.3 }); },
     /** 1発が当たる */
     hit(effect: Effect) {
       noise({ length: 0.16, gain: 0.4, from: 900 + 2600 * BRIGHT[effect], to: 200 });

@@ -63,16 +63,19 @@ test('儀式は1つに決まる。材料が足りないものと、直前と同�
   const state = takePrize(world, won(4), null);
   assert.equal(proceed(world, state).lastRite, state.event);
 });
-test('倒して1つ、儀式で1つ増え、材料は残る', () => {
+test('倒すと1つ増える。儀式では、捧げた言葉が新しい言葉に変わり、ほかの材料は残る', () => {
   const state = { ...takePrize(world, won(2), 0), event: 'blend' };
   assert.deepEqual(state.hand.map((c) => c.word), ['台所', 'エアコン', 'アイロン']);
   const tried = tryEvent(world, tryEvent(world, state, ['台所', 'アイロン']), ['エアコン', 'アイロン']);
   assert.deepEqual(tried.hand, state.hand, '試しただけでは手札は変わらない');
-  const changed = chooseTrial(world, tried, 1);
-  assert.deepEqual(changed.hand, [...state.hand, tried.trials[1].born]);
+  assert.throws(() => chooseTrial(world, tried, 1), /捧げられません/, '捧げずには迎えられない');
+  assert.throws(() => chooseTrial(world, tried, 1, '台所'), /捧げられません/, '材料にしていない言葉は捧げられない');
+  const changed = chooseTrial(world, tried, 1, 'エアコン');
+  assert.deepEqual(changed.hand, [state.hand[0], tried.trials[1].born, state.hand[2]]);
+  assert.deepEqual([changed.offering, tried.hand.length], ['エアコン', 3], '元の状態は変わらない');
   const next = proceed(world, JSON.parse(JSON.stringify(changed)));
-  assert.deepEqual([next.phase, next.battle, next.hp, next.hand.length], ['path', 1, BATTLE.hp[1], 4]);
-  assert.ok(!('trial' in next) && !('trials' in next) && !('event' in next));
+  assert.deepEqual([next.phase, next.battle, next.hp, next.hand.length], ['path', 1, BATTLE.hp[1], 3]);
+  assert.ok(!('trial' in next) && !('trials' in next) && !('event' in next) && !('offering' in next));
 });
 test('奪わず、儀式もせずに進める', () => {
   const next = proceed(world, takePrize(world, won(3), null));
@@ -85,9 +88,8 @@ test('手札が上限のときは、1語手放さないと増やせない', () =
   assert.throws(() => takePrize(world, full, 0, '手札にない言葉'), /手札にない/);
   const swapped = takePrize(world, full, 0, '台所');
   assert.ok(swapped.hand.length === BATTLE.handLimit && !swapped.hand.some((c) => c.word === '台所') && swapped.hand.at(-1).word === 'アイロン');
-  const rite = tryEvent(world, atEvent('blend', BATTLE.handLimit), ['台所', '洗濯']);
-  assert.throws(() => chooseTrial(world, rite, 0), new RegExp(`${BATTLE.handLimit}語まで`));
-  const changed = chooseTrial(world, rite, 0, '台所');
+  // 儀式では数が変わらないので、上限でも、ほかの言葉を手放さずに迎えられる
+  const changed = chooseTrial(world, tryEvent(world, atEvent('blend', BATTLE.handLimit), ['台所', '洗濯']), 0, '台所');
   assert.ok(changed.hand.length === BATTLE.handLimit && !changed.hand.some((c) => c.word === '台所'));
 });
 test('順番を入れ替えても結果が同じ儀だけ、入れ替えを同じ組み合わせとみなす', () => {
@@ -105,7 +107,7 @@ test('試せるのは決まった回数まで。できない組み合わせは�
   assert.throws(() => tryEvent(world, state, ['台所']), /2つ/);
   assert.throws(() => tryEvent(world, state, ['台所', '台所']), /一度しか/);
   assert.throws(() => tryEvent(world, state, ['台所', '竜']), /手札にない/);
-  assert.throws(() => chooseTrial(world, state, 0), /試していません/);
+  assert.throws(() => chooseTrial(world, state, 0, '台所'), /試していません/);
   let tried = state;
   for (let i = 0; i < TRIES; i++) tried = tryEvent(world, tried, [names[i], names[i + 1]]);
   assert.throws(() => tryEvent(world, tryEvent(world, state, names.slice(0, 2)), names.slice(0, 2)), /もう試しました/);

@@ -36,7 +36,7 @@ export function choices(items: HTMLButtonElement[], choose: (index: number) => P
   return items;
 }
 
-export const sparks = createSparks(byId<HTMLCanvasElement>('sparks'));
+export const sparks = createSparks(byId<HTMLCanvasElement>('sparks'), byId<HTMLCanvasElement>('blaze'));
 
 /** 画面ににじむ光の色。null なら消える */
 export function setAura(color: string | null) {

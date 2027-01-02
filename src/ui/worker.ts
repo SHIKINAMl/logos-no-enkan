@@ -22,7 +22,7 @@ function createOperations(world: World) {
     chooseHand: (state: GameState, names: string[]) => chooseHand(world, state, names),
     takePrize: (state: GameState, index: number | null, discard: string | null) => takePrize(world, state, index, discard),
     tryEvent: (state: GameState, names: string[]) => tryEvent(world, state, names),
-    chooseTrial: (state: GameState, index: number, discard: string | null) => chooseTrial(world, state, index, discard),
+    chooseTrial: (state: GameState, index: number, offering: string) => chooseTrial(world, state, index, offering),
     proceed: (state: GameState) => proceed(world, state),
     choosePath: (state: GameState, index: number) => choosePath(world, state, index),
     pathOmens: (state: PathState) => pathOmensOf(world, state),

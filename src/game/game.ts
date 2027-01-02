@@ -47,8 +47,8 @@ export type FightingState = Progress & { phase: 'fighting' };
 export type PrizeState = Progress & { phase: 'prize'; prizes: Prize[] };
 /** 戦いの合間。儀式 event で材料を何度か試し、試した中から1つを迎えるか、素通りする */
 export type EventState = Progress & { phase: 'event'; event: EventId; trials: Trial[] };
-/** 儀式で新しい言葉が生まれた直後 */
-export type ChangedState = Progress & { phase: 'changed'; event: EventId; trial: Trial };
+/** 儀式で新しい言葉が生まれた直後。offering は捧げた言葉 */
+export type ChangedState = Progress & { phase: 'changed'; event: EventId; trial: Trial; offering: string };
 export type EndState = Progress & { phase: 'won' | 'lost' };
 export type GameState = ChoosingState | PathState | FightingState | PrizeState | EventState | ChangedState | EndState;
 
@@ -267,12 +267,14 @@ export function tryEvent({ words }: World, state: GameState, names: string[]): E
   return { ...state, trials: [...state.trials, { words: [...names], born }] };
 }
 
-/** 試した中から1つを迎え、手札に加える */
-export function chooseTrial(world: World, state: GameState, index: number, discard: string | null = null): ChangedState {
+/** 試した中から1つを迎える。材料のうち offering を捧げ、その場所に生まれた言葉が入る。ほかの材料は残る */
+export function chooseTrial(_world: World, state: GameState, index: number, offering: string): ChangedState {
   expectPhase(state, 'event');
   const trial = state.trials[index];
   if (!trial) throw new Error('その組み合わせは試していません');
-  return { ...progressOf(state), hand: gain(world, state.hand, trial.born, discard), phase: 'changed', event: state.event, trial };
+  if (!trial.words.includes(offering)) throw new Error(`材料にしていない言葉は捧げられません：${offering}`);
+  const hand = state.hand.map((c) => (c.word === offering ? { ...trial.born } : c));
+  return { ...progressOf(state), hand, phase: 'changed', event: state.event, trial, offering };
 }
 
 /** 次の敵が待つ道へ進む。何も迎えずに素通りすることもできる */

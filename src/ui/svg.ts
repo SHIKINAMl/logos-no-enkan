@@ -48,6 +48,7 @@ export function mountCircle(svg: SVGSVGElement, { shapes, palette, lastStep, win
     if (layers.at(-1)?.step !== shape.step || layers.at(-1)?.window !== shape.window) {
       const group = document.createElementNS(NS, 'g');
       group.setAttribute('class', 'layer');
+      group.dataset.step = String(shape.step);
       if (shape.window !== undefined) group.setAttribute('clip-path', `url(#${name}-${shape.window})`);
       layers.push({ step: shape.step, window: shape.window, group });
     }

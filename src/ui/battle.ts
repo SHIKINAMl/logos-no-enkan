@@ -33,6 +33,8 @@ export interface Scene {
   /** 威力の大きさ（0〜1）。光の量に使う */
   impact: (damage: number) => number;
 }
+/** 陣の写しが魔物に届くまでの時間 */
+const FLIGHT = 420;
 export const describeCast = (c: CastRecord) => `「${c.title}」${c.words.join('→')}　${number(c.damage)}`;
 
 export function createBattle(engine: Engine, keep: Keepsake) {
@@ -173,32 +175,55 @@ export function createBattle(engine: Engine, keep: Keepsake) {
     pops.append(e);
   }
 
-  /** 辺ごとに光を撃ち込み、最後に合計を叩きつける */
-  async function strike({ spell }: Casting, after: Scene, { wait }: Timeline) {
+  /** 陣の写しを飛ばし、魔物に刻みつける。当たるまでが FLIGHT */
+  function launch(impact: number) {
+    const from = circle.getBoundingClientRect(), to = enemyCircle.getBoundingClientRect(), copy = circle.cloneNode(true) as SVGSVGElement;
+    for (const name of ['id', 'class', 'role', 'aria-label']) copy.removeAttribute(name);
+    copy.setAttribute('aria-hidden', 'true');
+    const shot = element('div', 'shot', copy), x = to.x + to.width / 2 - from.x - from.width / 2, y = to.y + to.height / 2 - from.y - from.height / 2, size = to.width / from.width;
+    Object.assign(shot.style, { left: `${from.x}px`, top: `${from.y}px`, width: `${from.width}px`, height: `${from.height}px` });
+    fight.append(shot);
+    const pose = (k: number, lie: number, turn: number, scale: number) => `translate(${x * k}px, ${y * k}px) perspective(900px) rotateX(${lie}deg) rotateZ(${turn}deg) scale(${scale})`;
+    const hit = FLIGHT / (FLIGHT + 520), large = size * (1.05 + .35 * impact);
+    shot.animate([
+      { transform: pose(0, 0, 0, 1), opacity: .9, easing: 'ease-out' },
+      { transform: pose(-.06, 48, -25, 1.12), opacity: 1, offset: hit * .45, easing: 'ease-in' },
+      { transform: pose(1, 0, 70, large), opacity: 1, offset: hit, easing: 'ease-out' },
+      { transform: pose(1, 0, 84, large * 1.18), opacity: 0 },
+    ], FLIGHT + 520).finished.catch(() => {}).finally(() => shot.remove());
+  }
+
+  /** 辺ごとに光を撃ち込み、最後に陣そのものを叩きつける */
+  async function strike({ spell }: Casting, after: Scene, now: Timeline) {
+    const { wait } = now;
     const hits = spell.edges.length ? spell.edges.map((e) => ({ amount: e.power * e.rate, effect: e.effect })) : [{ amount: spell.damage, effect: spell.effect }];
     const total = hits.reduce((sum, h) => sum + h.amount, 0) || 1, impact = Math.min(1, scene.impact(spell.damage)), from = scene.gauge;
     let done = 0;
     for (const [i, { amount, effect }] of hits.entries()) {
-      sparks.volley(circle, enemyCircle, impact * (amount / total) + .1);
-      sound.play('volley');
+      // その組を描いた線から撃つ。組の関係で、光の形が変わる
+      const kind = spell.edges[i]?.kind ?? 'unrelated';
+      sparks.shoot(circle, enemyCircle, kind, Math.min(1, impact * (amount / total) + .1), hits.length > 1 ? i + 1 : undefined);
+      sound.play('volley', kind);
       await wait(430);
       done += amount;
       if (hits.length > 1) pop(number(amount), `hit ${effect}`, (i - (hits.length - 1) / 2) * 30);
       if (scene.mortal) byId('hp-bar').style.width = `${(from + (after.gauge - from) * (done / total)) * 100}%`;
-      sparks.burst(enemyCircle);
+      sparks.strike(enemyCircle, effect, impact * .25);
       if (hits.length > 1) sound.play('hit', effect);
       replay(enemyCircle, 'struck');
       await wait(190);
     }
     await wait(hits.length > 1 ? 260 : 0);
     pops.replaceChildren();
+    if (!now.hurried) { launch(impact); sound.play('launch'); }
+    await wait(FLIGHT);
     sound.play('slam', impact, spell.effect);
     pop(number(spell.damage), `total ${spell.effect}`);
     pop(EFFECT[spell.effect].mark.slice(2), `verdict ${spell.effect}`);
     fight.style.setProperty('--shake', `${3 + 13 * impact}px`);
     replay(fight, 'quake');
     if (impact > .3) replay(byId('flash'), 'lit');
-    sparks.scatter(enemyCircle, 20 + 90 * impact);
+    sparks.strike(enemyCircle, spell.effect, impact);
     replay(enemyCircle, 'struck');
     setGauge(after.gauge);
     if (scene.mortal) byId('hp-text').textContent = after.status;
@@ -211,6 +236,7 @@ export function createBattle(engine: Engine, keep: Keepsake) {
     const view = mountCircle(circle, drawing);
     circle.setAttribute('aria-label', '描かれていく魔法陣');
     view.show(0);
+    if (!now.hurried) sparks.gather(circle, 70, 0);
     sound.play('weave', 0);
     setAura(css(drawing.palette.main));
     chant.replaceChildren(names.join(' → '));
@@ -218,6 +244,7 @@ export function createBattle(engine: Engine, keep: Keepsake) {
     chant.replaceChildren(spell.chant.opening);
     for (const [i, edge] of spell.edges.entries()) {
       view.show(i + 1);
+      if (!now.hurried) sparks.gather(circle, 70, i + 1);
       sound.play('weave', i + 1, edge.kind);
       replay(circle, 'pulse');
       const { word, link, end } = spell.chant.clauses[i]!;
@@ -225,6 +252,7 @@ export function createBattle(engine: Engine, keep: Keepsake) {
       await wait(800);
     }
     view.show(view.lastStep);
+    sparks.burst(circle);
     sound.play('weave', view.lastStep);
     replay(circle, 'pulse');
     circle.setAttribute('aria-label', `魔法陣「${spell.title}」`);
@@ -236,7 +264,8 @@ export function createBattle(engine: Engine, keep: Keepsake) {
     affinity.textContent = `威力 ${number(spell.damage)}（効き目 ×${spell.affinity.toFixed(1)}）　${EFFECT[spell.effect].comment}`;
     if (scene.mortal && after.gauge <= 0) {
       await wait(800);
-      sparks.scatter(enemyCircle, 160);
+      const fallen = enemyCircle.querySelector('svg');
+      if (fallen) sparks.shatter(fallen, 220);
       sound.play('shatter');
       enemyCircle.classList.add('fallen');
       showBanner('退けた', scene.caster.enemies[scene.caster.battle]!);

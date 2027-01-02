@@ -1,4 +1,4 @@
-// 戦いの合間の儀式。手札の言葉を材料に、新しい言葉を1つ生む。材料は手札に残る。文と数値は data/events.json
+// 戦いの合間の儀式。手札の言葉を材料に、新しい言葉を1つ生む。材料の1つは捧げて失い、残りは手札に残る。文と数値は data/events.json
 import EVENTS from '../data/events.json' with { type: 'json' };
 import { analogy, blend, cross, invert, rotate, subtract } from '../core/transform.ts';
 import { nearestMany, normalize, vectorOf, type Vector, type Words } from '../core/words.ts';

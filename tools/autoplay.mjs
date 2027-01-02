@@ -104,7 +104,9 @@ function playEvent(world, state, player, r, log) {
   }
   log.events[event] = (log.events[event] ?? 0) + 1;
   const best = state.trials.reduce((a, t, i, all) => (t.born.power > all[a].born.power ? i : a), 0);
-  return proceed(world, chooseTrial(world, state, best, state.hand.length >= handLimitOf(world) ? weakest(state.hand) : null));
+  // 材料のうち、一番弱いものを捧げる
+  const { words } = state.trials[best];
+  return proceed(world, chooseTrial(world, state, best, weakest(state.hand.filter((c) => words.includes(c.word)))));
 }
 
 /** 手札の言葉との共鳴の段階（0〜3）の平均。either なら反発も数える */
@@ -188,7 +190,7 @@ if (!isMainThread && workerData?.autoplay) {
   const cases = (variants.length ? variants : [{ label: '', rules: {} }]).flatMap(({ label, rules }) => names.map((name) => ({ key: name + label, name, rules })));
   const jobs = cases.flatMap((c) => Array.from({ length: runs }, (_, i) => ({ ...c, seed: i + 1 })));
   const logs = Object.fromEntries(cases.map((c) => [c.key, []]));
-  const workers = Array.from({ length: Math.max(1, availableParallelism() - 2) }, () => new Worker(self, { workerData: { autoplay: true } }));
+  const workers = Array.from({ length: Math.max(1, +(process.env.WORKERS ?? availableParallelism() - 2)) }, () => new Worker(self, { workerData: { autoplay: true } }));
   let next = 0;
   await Promise.all(workers.map((w) => new Promise((done, fail) => {
     const give = () => { if (next < jobs.length) w.postMessage(jobs[next++]); else { w.terminate(); done(); } };
