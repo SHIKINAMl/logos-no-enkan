@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createWords, normalize, sum, vectorOf } from '../src/core/words.ts';
 import { relation } from '../src/core/spell.ts';
 import { spellCircle, stanceOf, wordCircle } from '../src/circle/compose.ts';
-import { flowOf, layoutKind, layoutOf } from '../src/circle/layout.ts';
+import { flowOf, layoutKind, layoutOf, windowOf } from '../src/circle/layout.ts';
 import { frame, frameKind } from '../src/circle/frame.ts';
 import { decorate, tasteOf } from '../src/circle/ornament.ts';
 import { crest } from '../src/circle/crest.ts';
@@ -58,8 +58,8 @@ test('同じ並びなら同じ陣、並べ替えると違う陣になる', () =>
 const totalOf = (names) => createReader(normalize(sum(names.map((w) => vectorOf(words, w)))), words.spread);
 const flowReader = (names) => createReader(flowOf(names.map((w) => vectorOf(words, w))), words.spread);
 /** 座標と大きさと色を除いた、図形の形。置き場所が違っても同じになる */
-const formOf = ({ step, scale, shift, turn, flat, width, stroke, fill, ...form }) => JSON.stringify(form);
-test('呪文の陣には、唱えたどの言葉の線も、そのままの形で大きく入っている。言葉ごとに1つずつ開く', () => {
+const formOf = ({ step, scale, window, width, stroke, fill, ...form }) => JSON.stringify(form);
+test('呪文の陣には、唱えたどの言葉の線も、そのままの形で入っている。言葉ごとに1つずつ開く', () => {
   for (const names of [['剣', '支出', '炎', '法令'], ['魔女', '呪い', '祈り'], ['童話', '海'], ['竜']]) {
     const vectors = names.map((w) => vectorOf(words, w)), edges = vectors.slice(1).map(() => ({ kind: 'unrelated', swing: 0 }));
     const { shapes, lastStep } = spellCircle(vectors, edges, words.spread);
@@ -73,23 +73,40 @@ test('呪文の陣には、唱えたどの言葉の線も、そのままの形�
     assert.ok(shapes.some((s) => s.step === lastStep), '最後に全体が閉じる');
   }
 });
-test('布陣6種類は、どれも偏りすぎずに使われる。どの陣も小さくなりすぎず、枠に収まる', () => {
+test('布陣6種類は、どれも偏りすぎずに使われる', () => {
   const list = words.list.slice(0, 3000), count = DATA.layout.names.length, N = 1200, used = Array(count).fill(0);
   for (let i = 0; i < N; i++) used[layoutKind(flowReader(Array.from({ length: 2 + (i % 3) }, (_, k) => list[(i * 37 + k * 911) % list.length])))]++;
-  assert.ok(used.every((n) => n / N > 0.4 / count && n / N < 2.2 / count), String(used));
-  for (let kind = 0; kind < count; kind++) for (let n = 1; n <= 4; n++) for (const w of list.slice(0, 40)) {
-    const { places } = layoutOf(n, reader(w), kind);
-    assert.equal(places.length, n);
-    for (const { at, size, turn, flat } of places.flat()) {
-      const c = Math.cos(turn), s = Math.sin(turn), far = Math.max(Math.abs(at[0]) + 190 * size * Math.hypot(c, flat * s), Math.abs(at[1]) + 190 * size * Math.hypot(s, flat * c));
-      assert.ok(size >= 0.3 && far < 200, `${DATA.layout.names[kind]} ${n}語：${at} ${size} ${far}`);
-    }
+  assert.ok(used.every((n) => n / N > 0.4 / count && n / N < 2 / count), String(used));
+});
+test('境目は交わらず輪郭に収まり、外の言葉ほど大きい。内側の言葉は境目を越えて、外側の言葉と噛み合う', () => {
+  const far = (p) => Math.hypot(p[0] - 200, p[1] - 200), shrink = (p) => p.map((x) => 200 + (x - 200) * 0.99);
+  /** 多角形の内側か（偶奇） */
+  const inside = ([x, y], p) => p.reduce((odd, [ax, ay], i) => { const [bx, by] = p[(i + 1) % p.length]; return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd; }, false);
+  const loops = (segments) => segments.reduce((all, [c, p]) => { if (c === 'M') all.push([p]); else if (p) all.at(-1).push(p); return all; }, []);
+  const sees = (window, p) => loops(window).filter((l) => inside(p, l)).length % 2 === 1;
+  for (let kind = 0; kind < DATA.layout.names.length; kind++) for (let n = 1; n <= 4; n++) for (const w of words.list.slice(0, 25)) {
+    const layout = layoutOf(n, reader(w), kind), { sizes, borders, edge } = layout, name = `${DATA.layout.names[kind]} ${n}語`;
+    assert.equal(sizes.length, n);
+    assert.ok(sizes.every((s, i) => s >= 0.28 && s <= 1.03 && (!i || s > sizes[i - 1])), `${name}：${sizes}`);
+    if (!borders.length) continue;
+    const all = edge ? [...borders, edge] : borders;
+    for (let i = 1; i < all.length; i++) assert.ok(all[i - 1].every((p) => inside(shrink(p), all[i])), `${name}：境目が交わる`);
+    borders.forEach((b, i) => {
+      assert.ok(sizes[i] * 190 > Math.min(...b.map((p, k) => far(p.map((x, j) => (x + b[(k + 1) % b.length][j]) / 2)))), `${name}：噛み合わない`);
+      // 外側の言葉は、境目の中には描かない。内側の言葉は、境目の外にも見える
+      const within = [200, 200], beyond = b.map((p) => p.map((x) => 200 + (x - 200) * 1.02)).filter((p) => !edge || inside(p, edge));
+      assert.ok(!sees(windowOf(layout, i + 1), within) && beyond.every((p) => sees(windowOf(layout, i), p)), name);
+    });
   }
 });
 test('強くつながるほど、また言葉の力が育つほど、陣が複雑になる', () => {
   const lines = (names, swing, power) => spellCircle(names.map((w) => vectorOf(words, w)), Array(3).fill({ kind: swing < 60 ? 'unrelated' : 'resonance', swing }), words.spread, Array(4).fill(power)).shapes
     .reduce((n, s) => n + (s.segments?.length ?? 1), 0);
-  const grow = (values, what) => values.slice(1).forEach((n, i) => assert.ok(n > values[i], `${what}：${values}`));
+  const grow = (values, what) => {
+    // 混み合わないように上限を抑えているので、変わらない段階はあってよい。減ることはなく、最後は必ず増えている
+    values.slice(1).forEach((n, i) => assert.ok(n >= values[i], `${what}：${values}`));
+    assert.ok(values.at(-1) > values[0] * 1.15, `${what}：${values}`);
+  };
   for (const names of [['竜', '星', '海', '城'], ['鐘', '幻想', '森', '剣'], ['魔女', '呪い', '祈り', '光']]) {
     grow([30, 60, 80, 95].map((swing) => lines(names, swing, 0)), `${names}のつながり`);
     grow([0, ...DATA.ornament.powerTiers].map((power) => lines(names, 30, power)), `${names}の力`);

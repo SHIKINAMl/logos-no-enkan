@@ -5,6 +5,8 @@ import type { Hsl, Palette } from '../circle/params.ts';
 import { CENTER, type Color, type Point, type Segment, type Shape } from '../circle/shapes.ts';
 
 const MARGIN = 13;
+/** 切り抜きの名前が、同じ画面のほかの陣と重ならないようにする */
+let made = 0;
 const NS = 'http://www.w3.org/2000/svg';
 const f = (x: number) => x.toFixed(1);
 const at = (p: Point) => p.map(f).join(' ');
@@ -28,8 +30,7 @@ function toElement(s: Shape, palette: Palette): SVGElement {
   if (s.dash) a['stroke-dasharray'] = s.dash.join(' ');
   if (s.opacity) a.opacity = String(s.opacity);
   if (s.round) a['stroke-linecap'] = 'round';
-  const [dx, dy] = s.shift ?? [0, 0];
-  if (s.scale !== 1 || s.shift) a.transform = `translate(${f(CENTER + dx)} ${f(CENTER + dy)})${s.turn ? ` rotate(${f((s.turn * 180) / Math.PI)})` : ''} scale(${s.scale} ${s.scale * (s.flat ?? 1)}) translate(${-CENTER} ${-CENTER})`;
+  if (s.scale !== 1) a.transform = `translate(${CENTER} ${CENTER}) scale(${s.scale}) translate(${-CENTER} ${-CENTER})`;
   // 破線でない線は、筆が走るように描ける（style.css の .trace）
   if (s.stroke && !s.dash) { a.class = 'trace'; a.pathLength = '1'; }
   const e = document.createElementNS(NS, s.type);
@@ -38,21 +39,30 @@ function toElement(s: Shape, palette: Palette): SVGElement {
 }
 
 /** 陣を描く。返り値の show(step) で、その段階までの図形だけを見せる */
-export function mountCircle(svg: SVGSVGElement, { shapes, palette, lastStep }: Circle) {
+export function mountCircle(svg: SVGSVGElement, { shapes, palette, lastStep, windows = [] }: Circle) {
   // 外形の飾りが枠から少し出るので、余白を取る
   svg.setAttribute('viewBox', `${-MARGIN} ${-MARGIN} ${(CENTER + MARGIN) * 2} ${(CENTER + MARGIN) * 2}`);
   // 同じ段階の図形が続くところを1つの層にまとめ、層ごとに見せる
-  const layers: { step: number; group: SVGGElement }[] = [];
+  const layers: { step: number; window: number | undefined; group: SVGGElement }[] = [], name = `window-${made++}`;
   for (const shape of shapes) {
-    if (layers.at(-1)?.step !== shape.step) {
+    if (layers.at(-1)?.step !== shape.step || layers.at(-1)?.window !== shape.window) {
       const group = document.createElementNS(NS, 'g');
       group.setAttribute('class', 'layer');
-      layers.push({ step: shape.step, group });
+      if (shape.window !== undefined) group.setAttribute('clip-path', `url(#${name}-${shape.window})`);
+      layers.push({ step: shape.step, window: shape.window, group });
     }
     layers.at(-1)!.group.append(toElement(shape, palette));
   }
   const show = (step: number) => layers.forEach((l) => { l.group.style.display = l.step <= step ? '' : 'none'; });
   show(lastStep);
-  svg.replaceChildren(...layers.map((l) => l.group));
+  const clips = windows.map((segments, i) => {
+    const clip = document.createElementNS(NS, 'clipPath'), path = document.createElementNS(NS, 'path');
+    clip.id = `${name}-${i}`;
+    path.setAttribute('d', pathData(segments));
+    path.setAttribute('clip-rule', 'evenodd');
+    clip.append(path);
+    return clip;
+  });
+  svg.replaceChildren(...clips, ...layers.map((l) => l.group));
   return { show, lastStep };
 }
