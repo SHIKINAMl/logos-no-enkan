@@ -41,13 +41,6 @@
       { "frame": 0, "lattice": 158, "crest": 128, "band": 0 },
       { "frame": 136, "lattice": 84, "crest": 50, "band": 178 }
     ],
-    "spell": [
-      { "crest": 48, "lattice": 84, "inner": 106, "frame": 146, "band": 0 },
-      { "crest": 40, "lattice": 68, "inner": 100, "frame": 170, "band": 0 },
-      { "crest": 62, "lattice": 124, "inner": 124, "frame": 164, "band": 0 },
-      { "crest": 102, "lattice": 112, "inner": 134, "frame": 164, "band": 0 },
-      { "crest": 46, "lattice": 76, "inner": 96, "frame": 132, "band": 160 }
-    ],
     "lead": { "width": 1.25, "opacity": 1 },
     "rest": { "width": 0.8, "opacity": 0.85 },
     "faint": { "width": 0.6, "opacity": 0.6 }
@@ -73,9 +66,15 @@
     "stars": 100,
     "links": 130
   },
-  "spell": {
-    "crest": { "size": 2.4 }, "lattice": { "size": 3.4 }, "marks": { "scale": 1.35, "size": 2.4 }, "frame": { "size": 4.2 }, "outline": { "size": 5.4 }
+  "layout": {
+    "names": ["重層", "交差", "天球", "塔", "砲列", "螺旋"],
+    "taste": { "from": 221, "each": 4 },
+    "values": 272,
+    "closing": { "dim": 278, "min": 0, "count": 3 },
+    "beams": { "dim": 279, "min": 2, "count": 4 },
+    "thicken": 0.6
   },
+  "size": { "crest": 2.4, "lattice": 3.4, "frame": 4.2, "outline": 5.4 },
   "runes": { "soloCount": { "dim": 22, "min": 10, "count": 4 } },
   "crest": {
     "names": ["波の輪", "軌跡", "重ね多角形", "花", "点の輪", "渦巻き"],

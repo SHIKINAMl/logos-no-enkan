@@ -26,6 +26,12 @@ export type Shape = Figure & Style & {
   step: number;
   /** 陣の中心を基準にした拡大率。線の太さにも掛かる */
   scale: number;
+  /** 拡大したあとに、中心からずらす距離 */
+  shift?: Point;
+  /** 傾き（ラジアン） */
+  turn?: number;
+  /** 傾ける前に、縦に潰す割合。斜めから見た陣に使う */
+  flat?: number;
 };
 
 /** 陣は 400×400。中心は (200, 200) */

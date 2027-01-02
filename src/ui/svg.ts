@@ -28,7 +28,8 @@ function toElement(s: Shape, palette: Palette): SVGElement {
   if (s.dash) a['stroke-dasharray'] = s.dash.join(' ');
   if (s.opacity) a.opacity = String(s.opacity);
   if (s.round) a['stroke-linecap'] = 'round';
-  if (s.scale !== 1) a.transform = `translate(${CENTER} ${CENTER}) scale(${s.scale}) translate(${-CENTER} ${-CENTER})`;
+  const [dx, dy] = s.shift ?? [0, 0];
+  if (s.scale !== 1 || s.shift) a.transform = `translate(${f(CENTER + dx)} ${f(CENTER + dy)})${s.turn ? ` rotate(${f((s.turn * 180) / Math.PI)})` : ''} scale(${s.scale} ${s.scale * (s.flat ?? 1)}) translate(${-CENTER} ${-CENTER})`;
   // 破線でない線は、筆が走るように描ける（style.css の .trace）
   if (s.stroke && !s.dash) { a.class = 'trace'; a.pathLength = '1'; }
   const e = document.createElementNS(NS, s.type);

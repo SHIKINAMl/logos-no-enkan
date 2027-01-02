@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 import { createWords, normalize, sum, vectorOf } from '../src/core/words.ts';
 import { relation } from '../src/core/spell.ts';
 import { spellCircle, stanceOf, wordCircle } from '../src/circle/compose.ts';
-import { frameKind } from '../src/circle/frame.ts';
-import { tasteOf } from '../src/circle/ornament.ts';
+import { flowOf, layoutKind, layoutOf } from '../src/circle/layout.ts';
+import { frame, frameKind } from '../src/circle/frame.ts';
+import { decorate, tasteOf } from '../src/circle/ornament.ts';
 import { crest } from '../src/circle/crest.ts';
 import { innerScale, outline } from '../src/circle/outline.ts';
 import { createReader, outlineKind, paletteOf } from '../src/circle/params.ts';
@@ -54,16 +55,35 @@ test('同じ並びなら同じ陣、並べ替えると違う陣になる', () =>
   assert.deepEqual(draw(['剣', '支出', '炎', '法令']), draw(['剣', '支出', '炎', '法令']));
   assert.notDeepEqual(draw(['剣', '支出', '炎', '法令']), draw(['剣', '炎', '支出', '法令']));
 });
-/** 図形が中心から一番遠くまで届く距離 */
-const reach = (s) => s.scale * Math.max(...(s.type === 'circle' ? [Math.hypot(s.center[0] - 200, s.center[1] - 200) + s.r]
-  : s.type === 'rect' ? [Math.hypot(s.size[0], s.size[1]) / 2]
-  : (s.type === 'polygon' ? s.points : s.segments.flatMap(([, ...points]) => points)).map(([x, y]) => Math.hypot(x - 200, y - 200))));
-test('陣は中心から外へ、辺ごとに1段ずつ広がる', () => {
-  for (const names of [['剣', '支出', '炎', '法令'], ['魔女', '呪い', '祈り'], ['童話', '海']]) {
-    const { shapes, lastStep } = draw(names);
+const totalOf = (names) => createReader(normalize(sum(names.map((w) => vectorOf(words, w)))), words.spread);
+const flowReader = (names) => createReader(flowOf(names.map((w) => vectorOf(words, w))), words.spread);
+/** 座標と大きさと色を除いた、図形の形。置き場所が違っても同じになる */
+const formOf = ({ step, scale, shift, turn, flat, width, stroke, fill, ...form }) => JSON.stringify(form);
+test('呪文の陣には、唱えたどの言葉の線も、そのままの形で大きく入っている。言葉ごとに1つずつ開く', () => {
+  for (const names of [['剣', '支出', '炎', '法令'], ['魔女', '呪い', '祈り'], ['童話', '海'], ['竜']]) {
+    const vectors = names.map((w) => vectorOf(words, w)), edges = vectors.slice(1).map(() => ({ kind: 'unrelated', swing: 0 }));
+    const { shapes, lastStep } = spellCircle(vectors, edges, words.spread);
     assert.equal(lastStep, names.length);
-    const reaches = Array.from({ length: lastStep + 1 }, (_, step) => Math.max(...shapes.filter((s) => s.step === step).map(reach)));
-    for (let i = 1; i < reaches.length; i++) assert.ok(reaches[i] > reaches[i - 1], `${names}：${reaches}`);
+    names.forEach((w, step) => {
+      const forms = new Set(shapes.filter((s) => s.step === step).map(formOf));
+      // 陣を丸ごとか、主役の線だけが入る
+      const own = new Set(wordCircle(vectors[step], words.spread).shapes.map(formOf));
+      assert.ok(forms.size && [...forms].some((s) => own.has(s)), `${names}の${w}`);
+    });
+    assert.ok(shapes.some((s) => s.step === lastStep), '最後に全体が閉じる');
+  }
+});
+test('布陣6種類は、どれも偏りすぎずに使われる。どの陣も小さくなりすぎず、枠に収まる', () => {
+  const list = words.list.slice(0, 3000), count = DATA.layout.names.length, N = 1200, used = Array(count).fill(0);
+  for (let i = 0; i < N; i++) used[layoutKind(flowReader(Array.from({ length: 2 + (i % 3) }, (_, k) => list[(i * 37 + k * 911) % list.length])))]++;
+  assert.ok(used.every((n) => n / N > 0.4 / count && n / N < 2.2 / count), String(used));
+  for (let kind = 0; kind < count; kind++) for (let n = 1; n <= 4; n++) for (const w of list.slice(0, 40)) {
+    const { places } = layoutOf(n, reader(w), kind);
+    assert.equal(places.length, n);
+    for (const { at, size, turn, flat } of places.flat()) {
+      const c = Math.cos(turn), s = Math.sin(turn), far = Math.max(Math.abs(at[0]) + 190 * size * Math.hypot(c, flat * s), Math.abs(at[1]) + 190 * size * Math.hypot(s, flat * c));
+      assert.ok(size >= 0.3 && far < 200, `${DATA.layout.names[kind]} ${n}語：${at} ${size} ${far}`);
+    }
   }
 });
 test('強くつながるほど、また言葉の力が育つほど、陣が複雑になる', () => {
@@ -75,12 +95,18 @@ test('強くつながるほど、また言葉の力が育つほど、陣が複�
     grow([0, ...DATA.ornament.powerTiers].map((power) => lines(names, 30, power)), `${names}の力`);
   }
 });
-test('飾りは部品に足されるだけで、部品の形は変わらない。共鳴か反発かでも変わらない', () => {
-  const names = ['竜', '星', '海', '城'], vectors = names.map((w) => vectorOf(words, w));
-  const draw = (kind, swing, power) => spellCircle(vectors, Array(3).fill({ kind, swing }), words.spread, Array(4).fill(power));
-  const grown = new Set(draw('resonance', 97, 500).shapes.map((s) => JSON.stringify(s)));
-  for (const s of draw('unrelated', 30, 0).shapes) assert.ok(grown.has(JSON.stringify(s)), '飾ると消えた部品がある');
-  assert.deepEqual(draw('resonance', 90, 200), draw('repulsion', 90, 200));
+test('飾りは陣に足されるだけで、もとの姿は変わらない。共鳴か反発かでも変わらない', () => {
+  const vectors = ['竜', '星', '海', '城'].map((w) => vectorOf(words, w));
+  const draw = (kind) => spellCircle(vectors, Array(3).fill({ kind, swing: 90 }), words.spread, Array(4).fill(200));
+  assert.deepEqual(draw('resonance'), draw('repulsion'));
+  for (const w of ['竜', '星', '海', '城', '魔女', '剣']) {
+    const pen = createPen();
+    frame(pen, reader(w));
+    const bare = pen.shapes.map((x) => JSON.stringify(x));
+    decorate(pen, reader(w), 7, DATA.size.frame);
+    assert.ok(pen.shapes.length > bare.length);
+    assert.deepEqual(pen.shapes.slice(0, bare.length).map((x) => JSON.stringify(x)), bare, w);
+  }
 });
 test('外形16種類と構え5種類は、どれも偏りすぎずに使われる', () => {
   for (const [kindOf, count] of [[outlineKind, DATA.outline.names.length], [stanceOf, DATA.stance.names.length]]) {
@@ -88,10 +114,13 @@ test('外形16種類と構え5種類は、どれも偏りすぎずに使われ�
     for (let k = 0; k < count; k++) { const share = kinds.filter((x) => x === k).length / kinds.length; assert.ok(share > 0.4 / count && share < 2 / count, `${k}：${share.toFixed(3)}`); }
   }
 });
-test('呪文の外形と構えは、唱えた言葉すべての和で決まる。はじめの言葉が同じでも変わる', () => {
+test('呪文の外形と布陣は、唱えた言葉すべての和で決まる。はじめの言葉が同じでも変わる', () => {
   const rest = ['星', '海', '森', '城', '炎', '剣', '祈り', '魔女', '鐘', '夜', '詩', '幻想'];
-  const spells = rest.flatMap((a, i) => rest.slice(i + 1).map((b) => createReader(normalize(sum(['竜', a, b].map((w) => vectorOf(words, w)))), words.spread)));
-  assert.ok(new Set(spells.map(outlineKind)).size >= 6 && new Set(spells.map(stanceOf)).size >= 4);
+  const spells = rest.flatMap((a, i) => rest.slice(i + 1).map((b) => ['竜', a, b]));
+  assert.ok(new Set(spells.map((s) => outlineKind(totalOf(s)))).size >= 6 && new Set(spells.map((s) => layoutKind(flowReader(s)))).size >= 4);
+  // 並べ替えるだけでも、半分近くは布陣から変わる
+  const turned = spells.filter((s) => layoutKind(flowReader(s)) !== layoutKind(flowReader([...s].reverse()))).length / spells.length;
+  assert.ok(turned > 0.35, `${turned}`);
 });
 test('どの言葉の陣も、枠から大きくはみ出さず、座標が数になっている', () => {
   for (const w of words.list.slice(0, 600)) for (const s of wordCircle(vectorOf(words, w), words.spread).shapes.filter((x) => x.type !== 'path' || x.segments.length)) {
